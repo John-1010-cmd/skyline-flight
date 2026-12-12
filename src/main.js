@@ -42,14 +42,14 @@ const airframes = new T.Group()
 const model = hangar(airframes, shadowMap)
 fleetCards(el('fleetList'), selectAircraft)
 scene.add(airframes)
+const options = preferences()
 const rings = route(scene),
   vapor = trails(scene),
   hud = createHud(),
-  audio = createSound()
+  audio = createSound(options)
 const portrait = portraitLens(scene)
 const keys = new Set(),
   taps = new Set()
-const options = preferences()
 const quality = autoQuality(options.quality, touchDevice.matches)
 const touch = flightControls(options, () => {
   if (view >= 2) {
@@ -87,7 +87,16 @@ let toastTimer = 0,
   choiceMode,
   choiceDeparture
 let last = 0,
-  frozen = false
+  frozen = false,
+  audition = false,
+  background = false
+function syncAudio() {
+  const active = !background && !document.hidden && !landscapeGate.matches
+  const previewing = panel === 'device' && audition
+  const flying = screen === 'flight' && phase === 'flying' && !panel
+  const music = flying || previewing || (screen === 'tour' && !panel)
+  audio.update(previewing ? preview : plane, active && (flying || previewing), active && music)
+}
 function resize() {
   if (landscapeGate.matches) return
   frozen = false
@@ -169,7 +178,7 @@ function changeScreen(next) {
   el('cut').hidden = true
   document.activeElement?.blur()
   resize()
-  audio.update(plane, screen === 'flight' && phase === 'flying' && !panel)
+  syncAudio()
 }
 function launch() {
   changeScreen('flight')
@@ -177,6 +186,7 @@ function launch() {
   begin()
 }
 function toggleTour() {
+  audio.start()
   if (screen === 'tour') {
     changeScreen(returnTo)
     return
@@ -217,7 +227,7 @@ function setPhase(value) {
     : plane.next
       ? '继续飞行'
       : '开始飞行'
-  audio.update(plane, screen === 'flight' && phase === 'flying' && !panel)
+  syncAudio()
 }
 function toast(text, kind = '', duration = 1900) {
   clearTimeout(toastTimer)
@@ -276,13 +286,15 @@ function changeCamera() {
 }
 function toggleSound() {
   const enabled = audio.toggle()
-  el('sound')
-    .querySelector('use')
-    .setAttribute('href', enabled ? '#i-volume' : '#i-mute')
-  el('sound').dataset.hint = enabled ? '关闭声音 M' : '开启声音 M'
-  el('sound').setAttribute('aria-label', enabled ? '关闭声音' : '开启声音')
-  audio.update(plane, screen === 'flight' && phase === 'flying' && !panel)
-  toast(enabled ? '声音已开启' : '声音已关闭')
+  const label = enabled ? '关闭声音' : '开启声音'
+  for (const b of [el('sound'), el('filmSound')]) {
+    b.querySelector('use').setAttribute('href', enabled ? '#i-volume' : '#i-mute')
+    b.setAttribute('aria-label', label)
+    b.dataset.hint = label + ' M'
+  }
+  el('filmSound').title = label + ' M'
+  syncAudio()
+  if (!panel && screen === 'flight') toast(enabled ? '声音已开启' : '声音已关闭')
 }
 
 const icon = (id) => '<svg class="icon"><use href="#i-' + id + '"/></svg>'
@@ -327,10 +339,11 @@ function showPanel(type, reason = '') {
   el('game').classList.remove('clean-view')
   if (!panel) lastFocus = document.activeElement
   previousPanel = panel
+  audition = false
   panel = type
   clearInput()
   toast('')
-  audio.update(plane, false)
+  syncAudio()
   const choice = (name, label, active) =>
     '<button class="choice' +
     (active ? ' selected' : '') +
@@ -360,7 +373,7 @@ function showPanel(type, reason = '') {
         guide('空中特技', '持续横推或上推摇杆') +
         guide('环视', '单指拖动，松手回正') +
         guide('镜头缩放', '双指捏合，双击复位') +
-        '</div><p>固定翼上推油门加速，特技飞机到 94 km/h、战斗机到 123 km/h 后上推摇杆。接地后将油门拉到底刹车。</p><p>背包、摩托和直升机上推摇杆起飞。油门拉到底减速悬停，停稳后上下推杆升降，左右推杆转向。体感驾驶可在「操控与画质」里开启。</p>'
+        '</div><p>固定翼上推油门加速，特技飞机到 94 km/h、战斗机到 123 km/h 后上推摇杆。接地后将油门拉到底刹车。</p><p>背包、摩托和直升机上推摇杆起飞。油门拉到底减速悬停，停稳后上下推杆升降，左右推杆转向。可在齿轮设置里开启体感驾驶。</p>'
     html += button('知道了', 'close', 'check', true)
   } else if (type === 'help' && viewer.expanded()) {
     html =
@@ -436,7 +449,7 @@ function showPanel(type, reason = '') {
       '</p>' +
       button(phase === 'ready' ? '返回准备' : '继续飞行', 'close', 'play', true) +
       button('飞行设置', 'mode', 'aim') +
-      button('操控与画质', 'device', 'gear') +
+      button('操控、画质与声音', 'device', 'gear') +
       (touchDevice.matches && phase === 'flying' ? button('隐藏仪表', 'clean', 'camera') : '') +
       button('观赏巡航', 'tour', 'film') +
       button('操作说明', 'help', 'keys') +
@@ -475,7 +488,19 @@ function showPanel(type, reason = '') {
   }
   el('panel').dataset.panel = type
   el('panelBody').innerHTML = html
-  if (type === 'device') settings.bind()
+  if (type === 'device') {
+    settings.bind()
+    const listen = el('listen')
+    if (!audio.enabled) listen.textContent = '取消静音并试听'
+    listen.onclick = () => {
+      if (!audio.enabled) toggleSound()
+      audio.start()
+      audition = !audition
+      listen.textContent = audition ? '停止试听' : '试听'
+      listen.setAttribute('aria-pressed', audition)
+      syncAudio()
+    }
+  }
   el('close').hidden = ['finish', 'crash'].includes(type)
   el('veil').hidden = false
   el('panel').scrollTop = 0
@@ -516,6 +541,7 @@ function updateChoices() {
   }[choiceMode]
 }
 function closePanel(force = false) {
+  audition = false
   if (!force && ['crash', 'finish'].includes(panel)) return
   if (!force && ['mode', 'help', 'device'].includes(panel) && previousPanel) {
     const old = previousPanel
@@ -532,7 +558,7 @@ function closePanel(force = false) {
   if (phase === 'ready' && lastFocus?.isConnected && lastFocus !== document.body)
     lastFocus.focus({ preventScroll: true })
   if (screen === 'flight' && phase === 'flying') audio.start()
-  audio.update(plane, screen === 'flight' && phase === 'flying')
+  syncAudio()
 }
 el('panelBody').addEventListener('click', (event) => {
   const action = event.target.closest('button')?.dataset.action
@@ -609,7 +635,7 @@ el('close').onclick = () => closePanel()
 el('mission').onclick = () => showPanel('mode')
 el('start').onclick = begin
 el('camera').onclick = changeCamera
-el('sound').onclick = toggleSound
+el('sound').onclick = el('filmSound').onclick = toggleSound
 el('help').onclick = () => showPanel('help')
 el('pause').onclick = () => showPanel('pause')
 
@@ -687,7 +713,7 @@ window.addEventListener('keydown', (event) => {
       return
     }
     if (code === 'Tab') {
-      const items = [...el('panel').querySelectorAll('button')].filter((b) => b.offsetWidth > 0)
+      const items = [...el('panel').querySelectorAll('button, input')].filter((b) => b.offsetWidth > 0)
       const index = items.indexOf(document.activeElement)
       items[(index + (event.shiftKey ? -1 : 1) + items.length) % items.length].focus()
       event.preventDefault()
@@ -732,6 +758,7 @@ window.addEventListener('keydown', (event) => {
   }
   if (screen === 'tour') {
     if (event.repeat) return
+    if (code === 'KeyM') toggleSound()
     if (code === 'Escape') toggleTour()
     if (code === 'KeyC') changeCamera()
     if (code === 'KeyV') el('game').classList.toggle('clean-view')
@@ -770,10 +797,27 @@ function suspend() {
   clearInput()
   last = 0
   if (screen === 'flight' && !panel && phase === 'flying') showPanel('pause')
+  if (audition) {
+    audition = false
+    el('listen').textContent = '试听'
+    el('listen').setAttribute('aria-pressed', false)
+  }
+  audio.update(plane, false)
 }
-window.addEventListener('blur', suspend)
+window.addEventListener('blur', () => {
+  background = true
+  suspend()
+})
+window.addEventListener('focus', () => {
+  background = false
+  syncAudio()
+})
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) suspend()
+  else {
+    background = false
+    syncAudio()
+  }
 })
 
 landscapeGate.addEventListener('change', () => {
@@ -833,6 +877,7 @@ function draw(now) {
     return
   }
   if (panel && frozen) {
+    if (audition) syncAudio()
     last = now
     requestAnimationFrame(draw)
     return
@@ -900,8 +945,8 @@ function draw(now) {
     hud(p, camera, mode, first, phase)
     updateStuntHud()
     if (touchDevice.matches) touch.paint(p)
-    audio.update(p, phase === 'flying' && !panel)
   }
+  if (flight || tour) syncAudio()
 
   if (focusDistance) portrait(renderer, camera, focusDistance, quality.profile.lens)
   else renderer.render(scene, camera)

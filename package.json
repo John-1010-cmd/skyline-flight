@@ -1,6 +1,6 @@
 {
   "name": "skyline-flight",
-  "version": "0.2.0-preview.2",
+  "version": "0.2.0-preview.3",
   "homepage": "https://john-1010-cmd.github.io/skyline-flight/",
   "description": "Explore an alpine bay in five aircraft, skim the water and fly aerobatics in a Three.js browser game.",
   "keywords": ["threejs", "webgl", "flight", "procedural-generation"],

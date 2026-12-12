@@ -117,6 +117,61 @@
 #panel .device-grid h3 {
   margin-top: 12px;
 }
+.mix-title,
+.mix {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mix-title {
+  justify-content: space-between;
+}
+.device-grid p + .mix-title {
+  margin-top: 16px;
+}
+#panel .mix-title h3 {
+  margin: 0;
+}
+#panel .mix-title #listen {
+  border-radius: 9px;
+  padding: 0 12px;
+  background: #5d91af38;
+  min-height: 34px;
+  flex: none;
+  font-size: 13px;
+}
+.mix {
+  font-size: 13px;
+  min-height: 34px;
+  white-space: nowrap;
+}
+.mix span {
+  min-width: 5em;
+}
+.mix input {
+  width: 0;
+  min-width: 32px;
+  flex: 1;
+  height: 32px;
+  margin: 0;
+  accent-color: var(--orange);
+  touch-action: none;
+}
+.mix output {
+  width: 36px;
+  text-align: right;
+  color: #ffbe84;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 680px) {
+  .film-controls #filmSound {
+    padding: 0 10px;
+  }
+  .mix {
+    gap: 4px;
+    font-size: 12px;
+  }
+}
 #panel[data-panel='pause'] {
   width: min(500px, 100%);
 }
@@ -595,6 +650,9 @@
   #panel .device-grid > div {
     min-width: 0;
     padding: 2px;
+  }
+  #panel .device-grid {
+    padding-right: 8px;
   }
   #panel .mode-grid h3 {
     margin: 6px 0 4px;

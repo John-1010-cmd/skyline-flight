@@ -3,6 +3,7 @@ import { attachInstallButtons } from './install.js'
 import { levels } from './performance.js'
 import { fleet } from './fleet.js'
 import { skies } from './weather.js'
+import { defaultMix } from './sound.js'
 
 const store = 'skyline.preferences.v1'
 const allowed = {
@@ -22,6 +23,10 @@ export function preferences(storage) {
   }
   for (const [key, values] of Object.entries(allowed)) {
     opts[key] = values.includes(data?.[key]) ? data[key] : values[0]
+  }
+  for (const [key, fallback] of Object.entries(defaultMix)) {
+    const v = data?.[key]
+    opts[key] = Number.isInteger(v) && v >= 0 && v <= 100 ? v : fallback
   }
   opts.save = () => {
     try {
@@ -47,16 +52,26 @@ export function deviceSettings(options, controls, changeQuality) {
       .join('') +
     '</div>'
   const motion = controls.motion
+  const fader = (key, label) =>
+    `<label class="mix"><span>${label}</span>
+      <input type="range" data-mix="${key}" min="0" max="100" value="${options[key]}" aria-label="${label}">
+      <output>${options[key]}%</output></label>`
   function html() {
+    const mixer =
+      '<div class="mix-title"><h3>声音</h3><button id="listen" aria-pressed="false">试听</button></div>' +
+      fader('music', '配乐 · 晨航') +
+      fader('effects', '引擎与风声')
     return (
-      '<h2 id="panelTitle">操控与画质</h2><div class="device-grid"><div>' +
+      '<h2 id="panelTitle">操控、画质与声音</h2><div class="device-grid"><div>' +
       choice('quality', '画面质量', { auto: '自动', smooth: '流畅', balanced: '均衡', high: '高清' }) +
       '<p>自动模式会根据帧率调整远景、云层和水面反射。</p>' +
       (touchDevice.matches
         ? choice('stick', '左手摇杆', { floating: '跟随落指', fixed: '固定位置' }) +
           choice('sensitivity', '操控灵敏度', { fine: '精细', normal: '标准', fast: '灵敏' })
-        : '') +
-      '</div><div><h3>显示与设备</h3><div class="options">' +
+        : mixer) +
+      '</div><div>' +
+      (touchDevice.matches ? mixer : '') +
+      '<h3>显示与设备</h3><div class="options">' +
       (canFullscreen() || touchDevice.matches ? '<button class="secondary" id="fullscreen"></button>' : '') +
       (touchDevice.matches ? '<button class="secondary" id="tiltMode"></button>' : '') +
       '</div><p id="tiltInfo" role="status" hidden></p>' +
@@ -65,6 +80,13 @@ export function deviceSettings(options, controls, changeQuality) {
     )
   }
   function bind() {
+    for (const fader of el('panelBody').querySelectorAll('[data-mix]')) {
+      fader.oninput = () => {
+        options[fader.dataset.mix] = fader.valueAsNumber
+        fader.nextElementSibling.value = fader.value + '%'
+      }
+      fader.onchange = () => options.save()
+    }
     const items = el('panelBody').querySelectorAll('[data-option]')
     function refresh() {
       for (const node of items) {
