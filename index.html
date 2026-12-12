@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="theme-color" content="#267da9">
+  <title>SKYLINE · 云际飞行</title>
+  <meta name="description" content="驾驶五款飞行器掠过帆船、穿越海湾大桥，飞向雪山。SKYLINE 是一款基于 Three.js 的浏览器 3D 飞行游戏。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff661e'/%3E%3Cpath d='m3 24 9-16h17l-5 5H15l-1.5 3h9l-4 4h-7l-2 4z' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4m0 1c4-6 9 4 15-1v11c-6 5-11-5-15 1"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M10 2h4m4 6 2-2m-8 8 3-4"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 4 6 9H3v6h3l5 5zM15 9q3 3 0 6m3-9q6 6 0 12"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M11 4 6 9H3v6h3l5 5zM16 9l6 6m0-6-6 6"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M9 4h6l2 3h3q2 0 2 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 2-2h3z"/><circle cx="12" cy="13" r="4"/></symbol>
+  <symbol id="i-keys" viewBox="0 0 24 24"><rect x="1.75" y="5" width="20.5" height="14" rx="2.7"/><path d="M6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12.3h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M8 15.6h8"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="3.8" d="M8 5v14m8-14v14"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="m7 4 13 8L7 20z" fill="currentColor"/></symbol>
+  <symbol id="i-plane" viewBox="0 0 24 24"><path d="M12 1.6q1.4 0 1.55 2.6l.3 4.35 8 5.1v1.7l-8-2.45-.42 5.75 2.66 2v1.46L12 21l-4.1 1.11v-1.46l2.67-2-.42-5.75-8 2.45v-1.7l8-5.1.3-4.35Q10.6 1.6 12 1.6" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M3 18a10 10 0 1 1 18 0M12 14l5-5"/><circle cx="12" cy="14" r="1.5"/></symbol>
+  <symbol id="i-alt" viewBox="0 0 24 24"><path d="M2 20 10.5 5l4.5 8 2.6-4.5L23 20zm4.6-8 4 .6 2-2"/></symbol>
+  <symbol id="i-reload" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 8"/></symbol>
+  <symbol id="i-aim" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.3"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.2 4.2l2.2 2.2m11.2 11.2 2.2 2.2M4.2 19.8l2.2-2.2M17.6 6.4l2.2-2.2"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="m10 9 5 3-5 3z" fill="currentColor"/></symbol>
+  <symbol id="i-tune" viewBox="0 0 24 24"><path d="M3 7h3m4 0h11M3 17h10m4 0h4"/><circle cx="8" cy="7" r="2.25"/><circle cx="15" cy="17" r="2.25"/></symbol>
+  <symbol id="i-orbit" viewBox="0 0 24 24"><path d="m6 9 3 3-3 3M9 12H6C3 12 2 11 2 9c0-3 5-5 10-5s10 2 10 5c0 2-2 3-4 4"/><path d="M5 18c2 2 9 3 14 0M12 8v8"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+  <symbol id="i-resetview" viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/></symbol>
+  <symbol id="i-pan" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3m14-6 3 3-3 3"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+</svg>
+<main id="game" data-state="ready" data-screen="home">
+  <canvas id="view" aria-label="海湾飞行模拟场景"></canvas>
+  <div class="vignette"></div>
+  <section class="top-left">
+    <div class="brand" aria-label="Skyline 云际飞行">
+      <svg viewBox="0 0 54 36" fill="currentColor" aria-hidden="true"><path d="M0 32 16 4h9L9 32Z" fill="#ff762b"/><path d="M14 32 30 4h24L44 14H33l-2 4h10l-8 8h-7l-3 6Z"/></svg>
+      <b>SKYLINE</b>
+    </div>
+    <button id="mission" class="glass" aria-label="选择飞行模式和出发点">
+      <span class="row"><svg class="icon accent"><use href="#i-flag"/></svg><strong id="routeName">海湾穿越</strong><svg class="icon tiny"><use href="#i-down"/></svg><span class="timer"><svg class="icon"><use href="#i-timer"/></svg><span id="clock">00:00</span></span></span>
+      <span class="row stats"><span id="progress"></span><span id="count">0 / 8</span></span>
+    </button>
+    <div id="stunts">
+      <div id="maneuvers" class="glass">
+        <button data-stunt="KeyZ">左滚<kbd>Z</kbd></button>
+        <button data-stunt="KeyX">右滚<kbd>X</kbd></button>
+        <button data-stunt="KeyL">筋斗<kbd>L</kbd></button>
+      </div>
+    </div>
+  </section>
+  <div class="glass" id="trick" hidden></div>
+  <section id="compass" aria-label="航向">
+    <canvas id="tape"></canvas>
+    <span id="heading">000°</span>
+  </section>
+  <nav id="tools" aria-label="飞行工具">
+    <button class="tool" id="sound" aria-label="关闭声音" data-hint="关闭声音 M"><svg class="icon"><use href="#i-volume"/></svg></button>
+    <button class="tool" id="camera" aria-label="切换视角" data-hint="切换视角 C"><svg class="icon"><use href="#i-camera"/></svg></button>
+    <button class="tool" id="help" aria-label="操作说明" data-hint="操作说明 H"><svg class="icon"><use href="#i-keys"/></svg></button>
+    <button class="tool" id="pause" aria-label="暂停菜单" data-hint="暂停菜单 Esc"><svg class="icon"><use href="#i-pause"/></svg></button>
+  </nav>
+  <div id="marker"><span class="diamond"></span><span id="range"></span></div>
+  <div id="direction" hidden><span id="arrow">➤</span><span id="edgeRange"></span></div>
+  <div id="reticle"><svg width="88" height="32" viewBox="0 0 88 32"><path d="M3 12h24l7 7m20 0 7-7h24"/><circle cx="44" cy="17" r="3.5"/></svg></div>
+  <section id="radar" aria-label="航线小地图"><canvas id="map"></canvas></section>
+  <section id="instruments">
+    <div class="dials">
+      <div class="dial" id="speedDial"><svg class="scale" viewBox="0 0 140 140"></svg><span class="name">空速</span><b id="speed">180</b><span class="unit">km/h</span></div>
+      <div class="dial" id="altDial"><svg class="scale" viewBox="0 0 140 140"></svg><span class="name">海拔</span><b id="altitude">210</b><span class="unit">m</span></div>
+    </div>
+    <div class="throttle"><span>油门</span><div id="powerBar"></div><b id="power">65%</b></div>
+  </section>
+  <section class="bottom-center">
+    <div id="attitude" class="glass" hidden>
+      <span id="clearance" hidden><svg width="17" height="15" viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 1v7m-3-3 3 3 3-3M1 11q2.25-2 4.5 0t4.5 0 4.5 0 4.5 0M1 14q2.25-2 4.5 0t4.5 0 4.5 0 4.5 0"/></svg><span id="waterGap"></span></span>
+      <span id="angles"></span>
+    </div>
+    <p id="prompt" hidden></p>
+    <button class="primary" id="start"><svg class="icon"><use href="#i-play"/></svg><span>开始飞行</span><kbd>Space</kbd></button>
+    <div class="bindings"><span><kbd>↑</kbd><kbd>↓</kbd>俯仰</span><span><kbd>←</kbd><kbd>→</kbd>滚转</span><span><kbd>W</kbd><kbd>S</kbd>油门</span></div>
+  </section>
+  <section id="touch" aria-label="触摸控制">
+    <div id="stick"><span></span></div>
+    <div id="lever"><button data-code="KeyW" aria-label="加油门">＋</button><button data-code="KeyS" aria-label="减油门">−</button></div>
+  </section>
+  <div id="toast" role="status" hidden></div>
+  <section id="showcase" aria-label="云际飞行作品首页">
+    <div id="modelStage" role="group" aria-label="飞行器展台，拖动旋转，滚轮或双指缩放，按 I 查看细节"></div>
+    <div class="viewer-controls">
+      <div class="model-select">
+        <button id="modelPrev" aria-label="上一架"><svg class="icon"><use href="#i-next"/></svg></button>
+        <div aria-live="polite"><small id="modelCode"></small><b id="modelName"></b></div>
+        <button id="modelNext" aria-label="下一架"><svg class="icon"><use href="#i-next"/></svg></button>
+      </div>
+      <div class="viewer-tools">
+        <button id="modelMinus" title="缩小 −" aria-label="缩小"><svg class="icon"><use href="#i-minus"/></svg></button>
+        <output id="modelZoom" aria-label="缩放比例">100%</output>
+        <button id="modelPlus" title="放大 +" aria-label="放大"><svg class="icon"><use href="#i-plus"/></svg></button>
+        <i></i>
+        <button id="modelSpin" title="自动旋转 R" aria-label="自动旋转" aria-pressed="false"><svg class="icon"><use href="#i-orbit"/></svg>自动旋转</button>
+        <button id="modelPan" title="切换拖动平移" aria-label="拖动平移" aria-pressed="false"><svg class="icon"><use href="#i-pan"/></svg></button>
+        <button id="modelReset" title="复位 0" aria-label="复位"><svg class="icon"><use href="#i-resetview"/></svg></button>
+      </div>
+      <button id="modelFly">开始飞行 <svg class="icon"><use href="#i-next"/></svg></button>
+    </div>
+    <header>
+      <div id="homeBrand"></div>
+      <nav>
+        <button id="weatherHome" aria-label="天气与时段" aria-expanded="false"><svg class="icon"><use href="#i-sun"/></svg><span>晴空</span><svg class="icon tiny"><use href="#i-down"/></svg></button>
+        <button id="modelExit" title="返回选机 Esc"><svg class="icon"><use href="#i-close"/></svg>返回选机</button>
+        <button id="configHome"><svg class="icon"><use href="#i-tune"/></svg>飞行设置</button>
+        <button id="helpHome" aria-label="查看操作说明" title="操作说明 H"><svg class="icon"><use href="#i-keys"/></svg></button>
+      </nav>
+    </header>
+    <div class="intro">
+      <div class="overline"><i></i> ALPINE BAY</div>
+      <h1>云际飞行</h1>
+      <p>从湖面到雪峰，驾驶你选择的飞行器，<br>自由探索这片高山海湾。</p>
+      <div class="launch-actions">
+        <button id="launch">开始飞行 <svg class="icon"><use href="#i-next"/></svg></button>
+        <button id="watch"><svg class="icon"><use href="#i-play"/></svg>观赏巡航</button>
+      </div>
+    </div>
+    <div class="hangar">
+      <button id="modelOpen" aria-label="360 度旋转与放大查看" title="拖动旋转 · 滚轮缩放 · 查看细节 I" aria-expanded="false"><svg class="icon"><use href="#i-orbit"/></svg>360° 旋转<span></span><svg class="icon"><use href="#i-expand"/></svg>放大查看</button>
+      <div class="hangar-label"><span>选择飞行器</span><i></i><small id="fleetCount">01 / 05</small></div>
+      <div id="fleetList" role="group" aria-label="选择飞行器"></div>
+    </div>
+  </section>
+  <section id="cinema" aria-label="自动巡航">
+    <div class="shot-info"><small id="shotId"></small><strong id="shotName"></strong></div>
+    <div class="film-controls">
+      <button id="filmView"><svg class="icon"><use href="#i-camera"/></svg><span>自动运镜</span></button>
+      <button id="filmSky"><svg class="icon"><use href="#i-sun"/></svg><span>晴空</span></button>
+      <button id="filmExit"><svg class="icon"><use href="#i-close"/></svg>退出巡航</button>
+    </div>
+  </section>
+  <div id="skyOptions" role="group" aria-label="选择天气与时段" hidden></div>
+  <div id="cut" hidden></div>
+  <div id="veil" hidden>
+    <section id="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
+      <button class="tool" id="close" aria-label="关闭"><svg class="icon"><use href="#i-close"/></svg></button>
+      <div id="panelBody"></div>
+    </section>
+  </div>
+  <div id="loading"><strong>SKYLINE</strong><span>正在准备飞行…</span></div>
+</main>
+<!-- development-entry -->
+<script>
+  if (location.protocol === 'file:') location.replace('./dist/index.html')
+</script>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+<script type="module" src="src/main.js"></script>
+<!-- /development-entry -->
+</body>
+</html>
