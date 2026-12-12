@@ -9,7 +9,7 @@ export function flightCamera(camera) {
   const pilot = new Vector3(),
     body = new Quaternion()
   let lastPlane, azimuth, lowPass
-  return function positionCamera(p, first, dt, cut = false) {
+  return function positionCamera(p, first, dt, cut = false, look) {
     const pos = camera.position
     const overWater = p.y < 24 && !p.grounded ? smooth(0, 8, -heightAt(p.x, p.z)) : 0
     const skim = overWater * (1 - smooth(7, 24, p.y)) * (1 - smooth(0.17, 0.65, Math.abs(p.pitch)))
@@ -28,11 +28,13 @@ export function flightCamera(camera) {
     const follow = helicopter ? damp(0, error, 6.8, dt) : error
     if (Math.cos(p.pitch) > 0.001) azimuth = angle(azimuth + clamp(follow, -limit, limit))
     let lookPitch
+    const yaw = azimuth + (look?.yaw ?? 0)
+    const tilt = look?.pitch ?? 0
     if (first) {
       pilot.set(0, profile(p).eye, 0).applyQuaternion(attitude(p, body))
       pos.set(p.x, p.y, p.z).add(pilot)
       pos.y = Math.max(pos.y, heightAt(pos.x, pos.z) + 0.45, 0.45)
-      lookPitch = clamp(p.pitch, -1.562, 1.562)
+      lookPitch = clamp(p.pitch + tilt, -1.562, 1.562)
     } else {
       const scale = Math.max(1, clamp(0.85 + camera.aspect * 0.44, 1.08, 1.47) / camera.aspect)
       // Keep aircraft size constant. Lower the eye just above the tail on a
@@ -42,13 +44,9 @@ export function flightCamera(camera) {
       const boom = profile(p).boom * scale * (helicopter ? 0.91 : 1 + 0.168 * thrust)
       const baseElevation = (camera.aspect < 0.78 ? 0.238 : 0.263) - 0.084 * lowPass
       const elevation = baseElevation + (helicopter ? 0.046 : 0)
-      const orbit = clamp(p.pitch - elevation, -1.4, 1.27)
+      const orbit = clamp(p.pitch - elevation + tilt, -1.4, 1.27)
       const radius = boom * Math.cos(orbit)
-      pos.set(
-        p.x - radius * Math.sin(azimuth),
-        p.y - boom * Math.sin(orbit),
-        p.z + radius * Math.cos(azimuth),
-      )
+      pos.set(p.x - radius * Math.sin(yaw), p.y - boom * Math.sin(orbit), p.z + radius * Math.cos(yaw))
       pos.y = Math.max(pos.y, heightAt(pos.x, pos.z) + 1.6, 1.3)
       // At steep banks the wings fill the frame vertically. Center their span
       // without zooming out, rolling the horizon or changing the flight path.
@@ -62,9 +60,13 @@ export function flightCamera(camera) {
         offset +
         (-0.014 - offset) * verticalSpan ** 2 -
         (p.kind === 'jet' ? (0.083 + 0.092 * thrust) * (1 - 0.55 * lowPass) : 0)
-      lookPitch = Math.atan2(p.y - pos.y, radius) + aim
+      lookPitch = Math.atan2(p.y - pos.y, radius) + aim / (look?.zoom ?? 1)
     }
-    camera.rotation.set(clamp(lookPitch, -1.562, 1.562), -azimuth, 0, 'YXZ')
+    if (look && camera.zoom !== look.zoom) {
+      camera.zoom = look.zoom
+      camera.updateProjectionMatrix()
+    }
+    camera.rotation.set(clamp(lookPitch, -1.562, 1.562), -yaw, 0, 'YXZ')
     camera.updateMatrixWorld()
   }
 }

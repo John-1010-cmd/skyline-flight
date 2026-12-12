@@ -166,13 +166,19 @@ export function treeLibrary() {
     }
     cells.push({ meshes, cx, cz, near: true })
   }
-  function update(dt, view) {
+  function update(dt, view, range = 1) {
     time.value += dt
     if (!view) return
     for (const group of cells) {
       const dx = Math.max(0, Math.abs(view.x - group.cx) - tile / 2)
       const dz = Math.max(0, Math.abs(view.z - group.cz) - tile / 2)
-      const near = dx * dx + dz * dz + (view.y * 0.67) ** 2 < (group.near ? 550 : 455) ** 2
+      const distance = dx * dx + dz * dz + (view.y * 0.67) ** 2
+      const near = distance < ((group.near ? 550 : 455) * range) ** 2
+      const visible = range === 1 || distance < (5200 * range + (group.visible ? 200 : 0)) ** 2
+      if (visible !== group.visible) {
+        group.visible = visible
+        for (const { mesh } of group.meshes) mesh.visible = visible
+      }
       if (near === group.near) continue
       group.near = near
       for (const { mesh, lod } of group.meshes) mesh.geometry = near ? lod.near : lod.far

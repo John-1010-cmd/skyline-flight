@@ -3,6 +3,7 @@ import { downwash } from './downwash.js'
 import { half, heightAt } from './terrain.js'
 import { clamp } from './flight.js'
 import { daylight, waterFadeDistance } from './atmosphere.js'
+import { levels } from './performance.js'
 
 export const waterExtent = 22000
 
@@ -17,18 +18,20 @@ function mirrorPass(scene, plane, uniforms) {
   const previous = new T.Quaternion(),
     clip = new T.Vector4(),
     farCorner = new T.Vector4()
-  let last = -Infinity,
+  let budget = 0,
+    last = -Infinity,
     aspect = 0,
     fov = 0
   uniforms.reflection.value = target.texture
   mirror.layers.set(1)
-  return (renderer, camera, time) => {
+  return (renderer, camera, time, quality = levels.high) => {
     toward.set(0, 0, -1).applyQuaternion(camera.quaternion)
     if (toward.y > 0.86 || camera.position.y > 2750) return
-    const changed = aspect !== camera.aspect || fov !== camera.getEffectiveFOV()
+    const changed =
+      aspect !== camera.aspect || fov !== camera.getEffectiveFOV() || budget !== quality.reflection
     if (
       !changed &&
-      time - last < 0.092 &&
+      time - last < quality.interval &&
       camera.quaternion.angleTo(previous) < 0.068 &&
       Math.hypot(
         mirror.position.x - camera.position.x,
@@ -40,7 +43,8 @@ function mirrorPass(scene, plane, uniforms) {
     if (changed) {
       aspect = camera.aspect
       fov = camera.getEffectiveFOV()
-      const width = Math.round(Math.min(768, Math.sqrt(290000 * aspect)))
+      budget = quality.reflection
+      const width = Math.round(Math.min(768, Math.sqrt(budget * aspect)))
       target.setSize(width, Math.min(768, Math.round(width / aspect)))
     }
     last = time
@@ -231,9 +235,9 @@ export function lake(scene, detail, light) {
   plane.renderOrder = 2
   scene.add(plane)
   const reflect = mirrorPass(scene, plane, uniforms)
-  return (renderer, camera, t, p, flying) => {
+  return (renderer, camera, t, p, flying, quality) => {
     uniforms.time.value = t
     wake.update(p, t, flying)
-    reflect(renderer, camera, t)
+    reflect(renderer, camera, t, quality)
   }
 }

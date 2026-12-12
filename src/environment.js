@@ -230,10 +230,10 @@ export function environment(scene) {
   landscape(scene, detail, light.uniforms)
   const clouds = cloudscape(scene, detail, light.uniforms)
   const water = lake(scene, detail, light.uniforms)
-  return (renderer, camera, seconds, p, flying, preset = 'day') => {
+  return (renderer, camera, seconds, p, flying, preset = 'day', quality) => {
     light.update(preset, seconds)
     sky(camera, seconds)
-    clouds(seconds)
-    water(renderer, camera, seconds, p, flying)
+    clouds(seconds, quality?.cloudSteps)
+    water(renderer, camera, seconds, p, flying, quality)
   }
 }

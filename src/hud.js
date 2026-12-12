@@ -272,7 +272,7 @@ export function mapRenderer() {
 
 const pt = new Vector3(),
   body = new Quaternion()
-function targetMarker(p, camera, target, first) {
+function targetMarker(p, camera, target, first, touch) {
   const label = el('marker'),
     edge = el('direction')
   label.hidden = true
@@ -296,7 +296,8 @@ function targetMarker(p, camera, target, first) {
     edge.hidden = false
     const diff = angle(bearing(p, target) - p.heading)
     const radians = pt.z > 1 ? (diff > 0 ? 0 : Math.PI) : Math.atan2(-pt.y, pt.x)
-    edge.style.left = w * (0.5 + 0.38 * Math.cos(radians)) + 'px'
+    const margin = touch ? Math.min(0.32, 186 / w) : 0.12
+    edge.style.left = w * (0.5 + (0.5 - margin) * Math.cos(radians)) + 'px'
     edge.style.top = h * ((first ? 0.5 : 0.47) + 0.27 * Math.sin(radians)) + 'px'
     el('arrow').style.transform = 'rotate(' + radians + 'rad)'
     set('edgeRange', metres(dist))
@@ -306,7 +307,8 @@ function targetMarker(p, camera, target, first) {
 export function createHud() {
   const speed = gauge('speedDial', '#ff9a32', 280),
     altitude = gauge('altDial', '#69e2ff', 650)
-  const map = mapRenderer()
+  let map
+  const coarse = matchMedia('(any-pointer: coarse)')
   el('progress').innerHTML = '<i></i>'.repeat(gates.length)
   el('powerBar').innerHTML = '<i></i>'.repeat(20)
   let last = '',
@@ -350,12 +352,13 @@ export function createHud() {
       lastCompass = heading
     }
     const frame = [course, nearest(p.x / 3), nearest(p.z / 3), p.next, heading, innerHeight].join('/')
-    if (frame !== lastMap) {
+    if (frame !== lastMap && el('radar').clientWidth) {
+      map ??= mapRenderer()
       map(p, course)
       lastMap = frame
     }
     const marker = course && gates[p.next]
-    targetMarker(p, camera, marker, first)
+    targetMarker(p, camera, marker, first, coarse.matches)
     el('reticle').hidden = p.grounded || (phase === 'ready' && !first)
     if (!el('reticle').hidden) {
       const path = Math.cos(p.pitch) * 350
@@ -364,6 +367,7 @@ export function createHud() {
         p.y + Math.sin(p.pitch) * 350,
         p.z - Math.cos(p.heading) * path,
       ).project(camera)
+      el('reticle').hidden = pt.z > 1 || Math.abs(pt.x) > 1 || Math.abs(pt.y) > 1
       el('reticle').style.top = 50 - pt.y * 50 + '%'
       el('reticle').style.left = 50 + pt.x * 50 + '%'
       // In the nose view the wing symbol shows actual roll against a stable horizon.
@@ -388,19 +392,21 @@ export function createHud() {
     }
     const prompt = el('prompt')
     let text = ''
-    const touch = matchMedia('(pointer: coarse)').matches
-    if (profile(p).lift && p.grounded && phase !== 'ready') text = '按 ↑ 垂直起飞 · W 前进'
-    else if (profile(p).lift && p.speed < 0.2 && !p.grounded) text = '悬停 · ↑ ↓ 升降 · W 前进'
+    const touch = coarse.matches
+    if (profile(p).lift && p.grounded && phase !== 'ready')
+      text = touch ? '上推摇杆起飞 · 滑动油门前进' : '按 ↑ 垂直起飞 · W 前进'
+    else if (profile(p).lift && p.speed < 0.2 && !p.grounded)
+      text = touch ? '悬停 · 摇杆升降 · 油门前进' : '悬停 · ↑ ↓ 升降 · W 前进'
     else if (p.grounded && phase !== 'ready')
       text =
         kph < (p.kind === 'jet' ? 123 : 94)
           ? touch
-            ? '按住 ＋ 加速至 ' + (p.kind === 'jet' ? 123 : 94) + ' km/h'
+            ? '上推油门加速至 ' + (p.kind === 'jet' ? 123 : 94) + ' km/h'
             : '按住 W 加速至 ' + (p.kind === 'jet' ? 123 : 94) + ' km/h'
           : touch
             ? '上推摇杆抬头起飞'
             : '按住 ↑ 抬头起飞'
-    else if (p.stalled) text = touch ? '接近失速 · 按住 ＋ 加油门' : '接近失速 · 按住 W 增加油门'
+    else if (p.stalled) text = touch ? '接近失速 · 上推油门' : '接近失速 · 按住 W 增加油门'
     else if (landing && phase === 'flying' && p.elapsed < 5) text = '沿下滑道进场 · 轻推微调'
     else if (Math.hypot(p.x, p.z) > returnWarningRadius) text = '接近空域边界，请返航'
     else if (p.y >= 2395) text = '已达高度上限，请下降'

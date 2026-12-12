@@ -1,6 +1,6 @@
 {
   "name": "skyline-flight",
-  "version": "0.1.0-preview.1",
+  "version": "0.2.0-preview.1",
   "homepage": "https://john-1010-cmd.github.io/skyline-flight/",
   "description": "Explore an alpine bay in five aircraft, skim the water and fly aerobatics in a Three.js browser game.",
   "keywords": ["threejs", "webgl", "flight", "procedural-generation"],
@@ -8,6 +8,7 @@
   "type": "module",
   "scripts": {
     "dev": "node tools/build.js --serve",
+    "preview": "node tools/build.js --preview",
     "start": "node tools/build.js --serve",
     "build": "node tools/build.js",
     "test": "node --test"

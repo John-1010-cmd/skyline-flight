@@ -138,7 +138,7 @@ export function cloudscape(scene, detail, light) {
   const rng = randomStream(34)
   const box = new T.BoxGeometry(1, 1, 1)
   const volumes = [cloudVolume(331), cloudVolume(718)]
-  const uniforms = { ...light, seconds: { value: 0 }, ...cloudRelief() }
+  const uniforms = { ...light, seconds: { value: 0 }, sampleCount: { value: 22 }, ...cloudRelief() }
   const materials = volumes.map(
     (density) =>
       new T.ShaderMaterial({
@@ -164,6 +164,7 @@ export function cloudscape(scene, detail, light) {
         fragmentShader: `
       precision highp sampler3D;
       uniform sampler3D density;
+      uniform int sampleCount;
       uniform float seconds;
       uniform vec4 climate;
       uniform vec3 sunDir;
@@ -181,13 +182,13 @@ export function cloudscape(scene, detail, light) {
         vec3 first=min(nearT,farT);
         float start=max(0.,max(max(first.x,first.y),first.z));
         float span=length(eye-point);
-        float stepSize=max(0.,(span-start)/22.);
+        float stepSize=max(0.,(span-start)/float(sampleCount));
         vec3 p=eye+ray*(start+stepSize*.5)+.5;
         vec3 dl=ray*stepSize;
         float forward=max(0.,dot(normalize(worldRay),sunDir));
         float transmission=1.,depth=0.;
         vec3 light=vec3(0.);
-        for(int i=0;i<22;i++){
+        for(int i=0;i<sampleCount;i++){
           vec2 sampleCloud=texture(density,p+vec3(.003*sin(seconds*.054+p.z*5.),0.,0.)).rg;
           float alpha=min(.98,sampleCloud.r*stepSize*mix(19.,4.,veil));
           float sunlit=smoothstep(.12,.72,sampleCloud.g+.22*(p.y-.28));
@@ -263,7 +264,8 @@ export function cloudscape(scene, detail, light) {
   add(-1420, 996, 9840, 4370, 145, 1640, -0.37)
   add(-9650, 890, 1220, 4100, 161, 1370, 1.16)
   const blanket = cloudDeck(scene, uniforms, detail)
-  return (t) => {
+  return (t, samples = 22) => {
+    uniforms.sampleCount.value = samples
     uniforms.seconds.value = t
     blanket.visible = light.climate.value.w > 0.001
     for (const { cloud, x, z } of banks) {

@@ -114,7 +114,7 @@ export function passes(from, to, g) {
 export function advance(p, input, dt, groundAt, course = true) {
   const before = { x: p.x, y: p.y, z: p.z }
   p.elapsed += dt
-  p.throttle = clamp(p.throttle + input.power * dt * 0.46, 0, 1)
+  p.throttle = clamp(input.throttle ?? p.throttle + input.power * dt * 0.46, 0, 1)
   const f = profile(p)
   if (f.lift && !p.grounded && input.brake) p.throttle = 0
   const cruise = f.idle + p.throttle * (f.top - f.idle)
@@ -129,7 +129,7 @@ export function advance(p, input, dt, groundAt, course = true) {
   if (p.grounded && f.lift) {
     p.speed = Math.max(0, p.speed - (input.brake ? 11 : 3) * dt)
     p.heading += input.yaw * 0.95 * dt
-    if (input.pitch > 0 || input.power > 0) {
+    if (!input.brake && (input.pitch > 0 || input.power > 0 || p.throttle > 0)) {
       p.grounded = false
       p.liftoff = 1.1
     }

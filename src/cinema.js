@@ -80,7 +80,7 @@ export function showcasePose(p, t) {
   p.pitch = 0.071 + 0.023 * Math.cos(t * 0.583)
 }
 const sight = new Vector3()
-export function filmCamera(camera, p, style, t, dt) {
+export function filmCamera(camera, p, style, t, dt, shortScreen = false) {
   const aspect = camera.aspect,
     f = profile(p)
   const home = style === 'home'
@@ -110,6 +110,7 @@ export function filmCamera(camera, p, style, t, dt) {
   // The long nose of the FX-09 swings towards the right edge on the home orbit.
   // Keep it clear of both the viewport edge and the row of aircraft below it.
   let homeDistance = p.kind === 'jet' ? Math.max(0.976, 1.793 / aspect) : Math.max(0.75, 1.405 / aspect)
+  if (home && shortScreen) homeDistance *= p.kind === 'sport' ? 1.14 : 1.06
   // The portrait title sits above the aircraft, leaving the whole width
   // available for the turntable. Preserve space for the swept rotor tips.
   if (home && aspect < 0.91) {
@@ -153,7 +154,9 @@ export function filmCamera(camera, p, style, t, dt) {
   if (home) {
     const compact = aspect < 0.91
     const offsetX = p.kind === 'jet' ? -0.175 : -0.19
-    const offsetY = p.kind === 'jet' ? 0.022 : p.kind === 'pack' ? 0.049 : -0.046
+    const offsetY =
+      (p.kind === 'jet' ? 0.022 : p.kind === 'pack' ? 0.049 : -0.046) +
+      (shortScreen ? (p.kind === 'sport' ? 0.085 : 0.043) : 0)
     camera.setViewOffset(
       aspect,
       1,

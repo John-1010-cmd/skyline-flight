@@ -57,10 +57,10 @@ export function portraitLens(scene) {
   const screen = new T.Mesh(new T.PlaneGeometry(2, 2), lens)
   screen.frustumCulled = false
   const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
-  return (renderer, camera, focus) => {
+  return (renderer, camera, focus, scale = 0.72) => {
     renderer.getDrawingBufferSize(size)
-    const w = Math.ceil(size.x * 0.72),
-      h = Math.ceil(size.y * 0.72)
+    const w = Math.ceil(size.x * scale),
+      h = Math.ceil(size.y * scale)
     plate.setSize(w, h)
     const { uniforms } = lens
     uniforms.invDepth.value.set(focus / camera.near, focus / camera.far)

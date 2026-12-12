@@ -1,3 +1,7 @@
+import { flightControls } from './controls.js'
+import { preferences, deviceSettings } from './preferences.js'
+import { landscapeGate, touchDevice } from './display.js'
+import { autoQuality } from './performance.js'
 import { modelViewer } from './turntable.js'
 import { portraitLens } from './portrait-lens.js'
 import * as T from 'three'
@@ -44,13 +48,26 @@ const rings = route(scene),
   audio = createSound()
 const portrait = portraitLens(scene)
 const keys = new Set(),
-  taps = new Set(),
-  stick = { x: 0, y: 0 }
+  taps = new Set()
+const options = preferences()
+const quality = autoQuality(options.quality, touchDevice.matches)
+const touch = flightControls(options, () => {
+  if (view >= 2) {
+    view = 0
+    el('camera').classList.remove('active')
+    el('camera').dataset.hint = angles[0] + ' · 切换视角 C'
+    resize()
+  }
+})
+const settings = deviceSettings(options, touch, (value) => {
+  quality.set(value)
+  resize()
+})
 let mode = 'course',
   departure = 'air',
   first = false
-let kind = 'sport',
-  preset = 'day',
+let kind = options.kind,
+  preset = options.preset,
   screen = 'home',
   returnTo = 'home',
   view = 0,
@@ -69,8 +86,12 @@ let toastTimer = 0,
   lastFocus,
   choiceMode,
   choiceDeparture
-let resolution = Math.min(1.7, devicePixelRatio || 1)
+let last = 0,
+  frozen = false
 function resize() {
+  if (landscapeGate.matches) return
+  frozen = false
+  el('game').dataset.quality = quality.name
   const w = innerWidth,
     h = innerHeight
   camera.aspect = w / h
@@ -78,15 +99,19 @@ function resize() {
   camera.zoom = 1
   camera.fov = (first && screen === 'flight') || (screen === 'tour' && tourView === 2) ? 76 : 53
   camera.updateProjectionMatrix()
-  renderer.setPixelRatio(Math.min(resolution, Math.sqrt(2850000 / (w * h))))
+  renderer.setPixelRatio(quality.pixelRatio(w, h, devicePixelRatio || 1))
   renderer.setSize(w, h, false)
 }
 resize()
 window.addEventListener('resize', resize)
-el('homeBrand').appendChild(document.querySelector('.brand').cloneNode(true))
+el('homeBrand').appendChild(document.querySelector('.top-left .brand').cloneNode(true))
 const viewer = modelViewer(selectAircraft, launch)
 selectAircraft(kind)
 function selectAircraft(id) {
+  if (options.kind !== id) {
+    options.kind = id
+    options.save()
+  }
   kind = id
   viewer.select(id)
   preview = previewPose(id)
@@ -94,6 +119,10 @@ function selectAircraft(id) {
   el('fleetCount').textContent = String(types.indexOf(id) + 1).padStart(2, '0') + ' / 05'
 }
 function chooseSky(name) {
+  if (options.preset !== name) {
+    options.preset = name
+    options.save()
+  }
   preset = name
   el('weatherHome').querySelector('span').textContent = skies[name]
   el('filmSky').querySelector('span').textContent = skies[name]
@@ -166,11 +195,14 @@ el('filmView').onclick = changeCamera
 el('filmSky').onclick = nextSky
 el('configHome').onclick = () => showPanel('mode')
 el('helpHome').onclick = () => showPanel('help')
+el('deviceHome').onclick = () => showPanel('device')
+for (const id of ['help', 'helpHome']) {
+  if (touchDevice.matches) el(id).querySelector('use').setAttribute('href', '#i-touch')
+}
 function clearInput() {
   keys.clear()
   taps.clear()
-  stick.x = stick.y = 0
-  el('stick').firstElementChild.style.transform = ''
+  touch.clear()
 }
 function setPhase(value) {
   phase = value
@@ -230,6 +262,7 @@ function changeCamera() {
     resize()
     return
   }
+  touch.camera.clear()
   view = (view + 1) % angles.length
   first = view === 1
   resize()
@@ -267,16 +300,16 @@ const guide = (name, ...items) =>
   '</span></div>'
 const errors = {
   obstacle: '飞机碰到了障碍物。请保持安全高度，留意桥塔、树木和建筑。',
-  water: '飞机触水了。靠近水面时轻点 ↑ 抬头，留出爬升的空间。',
+  water: '飞机触水了。靠近水面时轻轻抬头，留出爬升的空间。',
   terrain: '飞机碰到了地面。提前爬升，避开前方的山坡。',
   get overrun() {
     return fleet[kind].lift
-      ? '滑出了跑道。接地后按住空格刹车，按 ↑ 可以再次起飞。'
+      ? '滑出了跑道。接地后及时刹车，再向上操纵即可起飞。'
       : '飞机滑出了跑道。保持对正中线，速度达到 ' + (kind === 'jet' ? 123 : 94) + ' km/h 后抬头。'
   },
   get hard() {
     return fleet[kind].lift
-      ? '着陆过重。对准跑道，按空格减速至悬停，再按 ↓ 下降。'
+      ? '着陆过重。对准跑道，减速至悬停后再缓慢下降。'
       : '着陆过重。对准跑道，将空速降到 ' +
           (kind === 'jet' ? 120 : 95) +
           '–145 km/h，接地前轻轻抬头，减小下降率。'
@@ -307,7 +340,23 @@ function showPanel(type, reason = '') {
   const course = mode === 'course'
   const restart = button('重新开始', 'restart', 'reload')
   let html = ''
-  if (type === 'help' && viewer.expanded()) {
+  if (type === 'device') {
+    html = settings.html()
+  } else if (type === 'help' && touchDevice.matches) {
+    html = viewer.expanded()
+      ? title('查看机型') +
+        '<p>单指拖动旋转，双指捏合缩放。两指一起拖动可以平移画面。点复位键恢复默认取景。</p>'
+      : title('横屏驾驶') +
+        '<div class="touch-guide">' +
+        guide('俯仰和滚转', '左手摇杆') +
+        guide('油门', '上下滑动右侧滑杆') +
+        guide('微调航向', '按住左右弯箭头') +
+        guide('特技', '点左上角动作') +
+        guide('环视', '单指拖动，松手回正') +
+        guide('镜头缩放', '双指捏合，双击复位') +
+        '</div><p>固定翼在跑道加速，特技飞机到 94 km/h、战斗机到 123 km/h 后上推摇杆。空中按「收油」将油门降到零，接地后按住「刹车」。</p><p>背包、摩托和直升机上推摇杆起飞。按「悬停」减速，停稳后上下推杆升降，上推油门前进。体感驾驶可在「操控与画质」里开启。</p>'
+    html += button('知道了', 'close', 'check', true)
+  } else if (type === 'help' && viewer.expanded()) {
     html =
       title('展台操作') +
       guide('左右旋转', 'A', 'D') +
@@ -344,7 +393,7 @@ function showPanel(type, reason = '') {
     choiceSky = preset
     html =
       title('飞行设置') +
-      '<h3>飞行模式</h3><div class="choices">' +
+      '<div class="mode-grid"><div><h3>飞行模式</h3><div class="choices">' +
       choice('course', '海湾穿越', course) +
       choice('free', '自由飞行', mode === 'free') +
       choice('landing', '降落练习', mode === 'landing') +
@@ -355,17 +404,17 @@ function showPanel(type, reason = '') {
       choice('lake', '贴湖出发', departure === 'lake') +
       choice('mountain', '雪山出发', departure === 'mountain') +
       '</div></div>' +
-      '<h3>飞行器</h3><div class="fleet-choices">' +
+      '</div><div><h3>飞行器</h3><div class="fleet-choices">' +
       types.map((id) => choice('fly-' + id, fleet[id].name, id === kind)).join('') +
       '</div>' +
       '<p id="vehicleTip" class="fleet-desc"></p><h3>天气与时段</h3><div class="sky-choices">' +
       Object.entries(skies)
         .map(([id, name]) => choice('sky-' + id, name, id === preset))
         .join('') +
-      '</div>' +
+      '</div></div></div>' +
       (screen !== 'flight' || (phase === 'ready' && plane.next === 0)
         ? ''
-        : '<p>更换机型、模式或出发位置会重新开始飞行。</p>') +
+        : '<p class="restart-note">更换机型、模式或出发位置会重新开始飞行。</p>') +
       button('应用设置', 'apply', 'check', true)
   } else if (type === 'pause') {
     html =
@@ -381,6 +430,8 @@ function showPanel(type, reason = '') {
       '</p>' +
       button(phase === 'ready' ? '返回准备' : '继续飞行', 'close', 'play', true) +
       button('飞行设置', 'mode', 'aim') +
+      button('操控与画质', 'device', 'gear') +
+      (touchDevice.matches && phase === 'flying' ? button('隐藏仪表', 'clean', 'camera') : '') +
       button('观赏巡航', 'tour', 'film') +
       button('操作说明', 'help', 'keys') +
       (phase === 'flying' ? restart : '') +
@@ -416,7 +467,9 @@ function showPanel(type, reason = '') {
         ? button('再次练习', 'restart', 'reload', true) + button('继续自由飞行', 'continue', 'plane')
         : button('滑行并再次起飞', 'close', 'plane', true) + restart)
   }
+  el('panel').dataset.panel = type
   el('panelBody').innerHTML = html
+  if (type === 'device') settings.bind()
   el('close').hidden = ['finish', 'crash'].includes(type)
   el('veil').hidden = false
   el('panel').scrollTop = 0
@@ -430,9 +483,14 @@ function updateChoices() {
     node.classList.toggle('selected', active)
     node.setAttribute('aria-pressed', String(active))
   }
+  const mobile = touchDevice.matches
   el('vehicleTip').textContent = fleet[choiceKind].lift
-    ? '支持垂直起降。空格减速悬停，低速时用 ↑ ↓ 升降。'
-    : '跑道加速至 ' + (choiceKind === 'jet' ? 123 : 94) + ' km/h 后按 ↑ 抬头。'
+    ? mobile
+      ? '上推摇杆垂直起飞，点「悬停」减速，停稳后上下推杆升降。'
+      : '支持垂直起降。空格减速悬停，低速时用 ↑ ↓ 升降。'
+    : '跑道加速至 ' +
+      (choiceKind === 'jet' ? 123 : 94) +
+      (mobile ? ' km/h 后上推摇杆。' : ' km/h 后按 ↑ 抬头。')
   for (const key of ['course', 'free', 'landing', ...Object.keys(departures)]) {
     const node = el('panelBody').querySelector('[data-action="' + key + '"]')
     const active = key === choiceDeparture || key === choiceMode
@@ -441,18 +499,19 @@ function updateChoices() {
     node.setAttribute('aria-pressed', String(active))
   }
   el('spawnOptions').hidden = choiceMode === 'landing'
+  const shortcuts = mobile ? '' : '按 V 隐藏或显示仪表，按 C 切换视角。'
   el('description').textContent = {
     course: '按顺序穿过 8 个金色航环，完成计时挑战。',
     free:
       choiceDeparture === 'mountain'
-        ? '从海拔 1530 米向西飞，沿山脊穿过云间垭口。按 V 隐藏或显示仪表，按 C 切换视角。'
-        : '掠过湖面寻找鸥群，沿林间空地观察鹿群，或飞往雪山寻找山鹰。按 V 隐藏或显示仪表。',
-    landing: '从跑道前方 800 米沿下滑道进场。轻点方向键微调姿态，保持对正跑道。',
+        ? '从海拔 1530 米向西飞，沿山脊穿过云间垭口。' + shortcuts
+        : '掠过湖面寻找鸥群，沿林间空地观察鹿群，或飞往雪山寻找山鹰。' + shortcuts,
+    landing: '从跑道前方 800 米沿下滑道进场。微调姿态，保持对正跑道。',
   }[choiceMode]
 }
 function closePanel(force = false) {
   if (!force && ['crash', 'finish'].includes(panel)) return
-  if (!force && ['mode', 'help'].includes(panel) && previousPanel) {
+  if (!force && ['mode', 'help', 'device'].includes(panel) && previousPanel) {
     const old = previousPanel
     panel = ''
     if (old === 'crash') showPanel('crash', crashReason)
@@ -460,11 +519,13 @@ function closePanel(force = false) {
     return
   }
   panel = ''
+  last = 0
   previousPanel = ''
   el('veil').hidden = true
   clearInput()
   if (phase === 'ready' && lastFocus?.isConnected && lastFocus !== document.body)
     lastFocus.focus({ preventScroll: true })
+  if (screen === 'flight' && phase === 'flying') audio.start()
   audio.update(plane, screen === 'flight' && phase === 'flying')
 }
 el('panelBody').addEventListener('click', (event) => {
@@ -474,6 +535,11 @@ el('panelBody').addEventListener('click', (event) => {
     if (action.startsWith('fly-')) choiceKind = action.slice(4)
     else choiceSky = action.slice(4)
     updateChoices()
+    return
+  }
+  if (action === 'clean') {
+    closePanel(true)
+    el('game').classList.add('clean-view')
     return
   }
   if (action === 'home') {
@@ -503,7 +569,7 @@ el('panelBody').addEventListener('click', (event) => {
     closePanel(true)
     setPhase('flying')
   }
-  if (action === 'mode' || action === 'help') showPanel(action)
+  if (['mode', 'help', 'device'].includes(action)) showPanel(action)
   if (['course', 'free', 'landing'].includes(action) || Object.hasOwn(departures, action)) {
     if (Object.hasOwn(departures, action)) choiceDeparture = action
     else {
@@ -588,7 +654,7 @@ function keyId({ code, key }) {
   return /^[a-z]$/i.test(key) ? 'Key' + key.toUpperCase() : key
 }
 window.addEventListener('keydown', (event) => {
-  if (event.ctrlKey || event.metaKey || event.altKey) return
+  if (landscapeGate.matches || event.ctrlKey || event.metaKey || event.altKey) return
   const code = keyId(event)
   if (!el('skyOptions').hidden && code === 'Escape') {
     hideSkies()
@@ -693,7 +759,10 @@ window.addEventListener('keydown', (event) => {
 el('game').addEventListener('pointerdown', () => el('game').classList.remove('clean-view'))
 window.addEventListener('keyup', (e) => keys.delete(keyId(e)))
 function suspend() {
+  viewer.release()
+  hideSkies()
   clearInput()
+  last = 0
   if (screen === 'flight' && !panel && phase === 'flying') showPanel('pause')
 }
 window.addEventListener('blur', suspend)
@@ -701,45 +770,27 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) suspend()
 })
 
-for (const btn of el('lever').children) {
-  btn.onpointerdown = (e) => {
-    btn.setPointerCapture(e.pointerId)
-    keys.add(btn.dataset.code)
-    taps.add(btn.dataset.code)
+landscapeGate.addEventListener('change', () => {
+  if (landscapeGate.matches) suspend()
+  else {
+    last = 0
+    resize()
   }
-  btn.onlostpointercapture = () => keys.delete(btn.dataset.code)
-}
-const joystick = el('stick')
-joystick.onpointerdown = (e) => {
-  joystick.setPointerCapture(e.pointerId)
-  joystick.onpointermove(e)
-}
-joystick.onpointermove = (e) => {
-  if (!joystick.hasPointerCapture(e.pointerId)) return
-  const rect = joystick.getBoundingClientRect(),
-    r = rect.width * 0.34
-  let x = (e.clientX - rect.left - rect.width / 2) / r,
-    y = (e.clientY - rect.top - rect.height / 2) / r
-  const d = Math.max(1, Math.hypot(x, y))
-  x /= d
-  y /= d
-  stick.x = x
-  stick.y = -y
-  joystick.firstElementChild.style.transform = 'translate(' + x * r + 'px,' + y * r + 'px)'
-}
-joystick.onlostpointercapture = () => {
-  stick.x = stick.y = 0
-  joystick.firstElementChild.style.transform = ''
-}
+})
+window.screen.orientation?.addEventListener?.('change', () => touch.motion.reset())
+window.addEventListener('pagehide', suspend)
+
 function input() {
   // A quick tap can start and finish between render frames.
+  const stick = touch.read(plane)
   const held = (...codes) => Number(codes.some((c) => keys.has(c) || taps.has(c)))
   return {
     turn: clamp(held('ArrowRight', 'KeyD') - held('ArrowLeft', 'KeyA') + stick.x, -1, 1),
     pitch: clamp(held('ArrowUp') - held('ArrowDown') + stick.y, -1, 1),
-    yaw: held('KeyE') - held('KeyQ'),
+    yaw: clamp(held('KeyE') - held('KeyQ') + stick.yaw, -1, 1),
+    throttle: stick.target,
     power: held('KeyW') - held('KeyS'),
-    brake: Boolean(held('Space') || (plane.grounded && held('KeyS') && plane.throttle === 0)),
+    brake: Boolean(stick.brake || held('Space') || (plane.grounded && held('KeyS') && plane.throttle === 0)),
   }
 }
 
@@ -769,14 +820,12 @@ function simulate(dt) {
 
 const positionCamera = flightCamera(camera)
 
-let last = 0,
-  frameBudget = 0,
-  measured = 0
-let frozen = false
-window.addEventListener('resize', () => {
-  frozen = false
-})
 function draw(now) {
+  if (landscapeGate.matches || document.hidden) {
+    last = 0
+    requestAnimationFrame(draw)
+    return
+  }
   if (panel && frozen) {
     last = now
     requestAnimationFrame(draw)
@@ -812,7 +861,8 @@ function draw(now) {
   }
   const floor = Math.max(0, heightAt(p.x, p.z))
   let focusDistance = 0
-  if (lens === 0 || lens === 1) positionCamera(p, lens === 1, tick, shotChanged)
+  if (lens === 0 || lens === 1)
+    positionCamera(p, lens === 1, tick, shotChanged, flight ? touch.camera.frame(tick) : null)
   else
     focusDistance = filmCamera(
       camera,
@@ -820,14 +870,15 @@ function draw(now) {
       screen === 'home' ? 'home' : lens === 2 ? 'side' : lens === 3 ? 'orbit' : 'auto',
       tour ? tourTime : stageTime,
       shotChanged ? undefined : tick,
+      screen === 'home' && touchDevice.matches && !viewer.expanded() && innerHeight < 520,
     )
   if (screen === 'home') {
     viewer.frame(camera, p, tick)
     if (viewer.expanded() && !focusDistance)
       focusDistance = Math.hypot(camera.position.x - p.x, camera.position.y - p.y, camera.position.z - p.z)
   }
-  details.update(tick, camera.position)
-  sky(renderer, camera, time, p, tour || (flight && phase === 'flying' && !panel), preset)
+  details.update(tick, camera.position, quality.profile)
+  sky(renderer, camera, time, p, tour || (flight && phase === 'flying' && !panel), preset, quality.profile)
   const { wingPos: tips } = model(p, tick, time, lens === 1, floor)
   rings(p, flight && mode === 'course', time, passed)
   passed = false
@@ -842,23 +893,15 @@ function draw(now) {
   if (flight) {
     hud(p, camera, mode, first, phase)
     updateStuntHud()
+    if (touchDevice.matches) touch.paint(p, fleet[kind].lift)
     audio.update(p, phase === 'flying' && !panel)
   }
 
-  if (focusDistance) portrait(renderer, camera, focusDistance)
+  if (focusDistance) portrait(renderer, camera, focusDistance, quality.profile.lens)
   else renderer.render(scene, camera)
   if (!el('loading').hidden) el('loading').hidden = true
   if ((!flight || phase === 'flying') && !panel) {
-    frameBudget += dt
-    measured++
-    if (measured === 65) {
-      if (frameBudget > 2.55 && resolution > 0.8) {
-        resolution = Math.max(0.8, resolution * 0.82)
-        resize()
-      }
-      frameBudget = 0
-      measured = 0
-    }
+    if (quality.frame(dt)) resize()
   }
   requestAnimationFrame(draw)
 }

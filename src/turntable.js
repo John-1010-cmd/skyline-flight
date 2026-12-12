@@ -93,7 +93,9 @@ export function modelViewer(select, launch) {
   const pose = turntablePose()
   const { state } = pose
   const pointers = new Map()
-  const defaultZoom = () => inspectionZoom(kind, innerWidth / innerHeight)
+  const defaultZoom = () =>
+    inspectionZoom(kind, innerWidth / innerHeight) *
+    (innerHeight <= 420 && matchMedia('(any-pointer: coarse)').matches ? 0.9 : 1)
   let kind,
     panMode = false,
     pausedAt,

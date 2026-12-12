@@ -438,9 +438,9 @@ export function scenery(scene) {
   props.finish()
   return {
     hit: collisions.hit,
-    update(dt, view) {
+    update(dt, view, quality) {
       elapsed += dt
-      updateTrees(dt, view)
+      updateTrees(dt, view, quality?.trees)
       cars(elapsed)
       walkers(elapsed, view)
       animals(elapsed, view)
