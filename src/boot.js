@@ -1,4 +1,11 @@
-import { landscapeGate, fullscreen, canFullscreen } from './display.js'
+import {
+  landscapeGate,
+  fullscreen,
+  isFullscreen,
+  fullscreenHint,
+  guardGestures,
+  touchDevice,
+} from './display.js'
 import { registerOffline } from './install.js'
 
 const game = document.getElementById('game')
@@ -6,16 +13,26 @@ const notice = document.getElementById('rotateNotice')
 const full = document.getElementById('rotateFull')
 const hint = document.getElementById('rotateHint')
 let started = false
+guardGestures(game)
+function syncFullscreen() {
+  const active = isFullscreen()
+  const label = active ? '退出全屏' : '进入全屏'
+  full.lastChild.textContent = active ? label : '全屏打开'
+  for (const btn of [full, document.getElementById('fullHome'), document.getElementById('fullFlight')]) {
+    btn.hidden = !touchDevice.matches
+    btn.setAttribute('aria-label', label)
+    btn.dataset.hint = label
+    btn.querySelector('use').setAttribute('href', active ? '#i-contract' : '#i-expand')
+  }
+  document.querySelector('#fullHome span').textContent = active ? '退出全屏' : '全屏'
+  const toggle = document.getElementById('fullscreen')
+  if (toggle) toggle.textContent = label
+}
 function orient() {
   const blocked = landscapeGate.matches
   game.inert = blocked
   game.hidden = blocked
   notice.hidden = !blocked
-  full.hidden = !canFullscreen()
-  const fullLabel = document.fullscreenElement ? '退出全屏' : '全屏打开'
-  full.lastChild.textContent = fullLabel
-  const toggle = document.getElementById('fullscreen')
-  if (toggle) toggle.textContent = document.fullscreenElement ? '退出全屏' : '进入全屏'
   if (blocked) {
     hint.textContent =
       game.dataset.screen === 'flight' && game.dataset.state === 'flying'
@@ -33,10 +50,12 @@ function orient() {
 }
 full.onclick = async () => {
   const ok = await fullscreen()
-  if (landscapeGate.matches)
-    hint.textContent = ok ? '请关闭系统的竖屏锁定，再将设备横过来' : '浏览器未允许全屏，直接横过设备即可'
+  if (landscapeGate.matches) hint.textContent = ok ? '请关闭系统的竖屏锁定，再将设备横过来' : fullscreenHint()
 }
 landscapeGate.addEventListener('change', orient)
-document.addEventListener('fullscreenchange', orient)
+touchDevice.addEventListener('change', syncFullscreen)
+document.addEventListener('fullscreenchange', syncFullscreen)
+document.addEventListener('webkitfullscreenchange', syncFullscreen)
+syncFullscreen()
 registerOffline()
 orient()

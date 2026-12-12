@@ -1,4 +1,5 @@
 import { clamp } from './flight.js'
+import { profile } from './fleet.js'
 
 // The stick can reach full deflection at every sensitivity. A soft centre
 // keeps a resting thumb or a noisy sensor from cancelling an aerobatic trick.
@@ -115,12 +116,11 @@ export function flightControls(options, onLook) {
   const pad = el('pad'),
     stick = el('stick'),
     handle = stick.firstElementChild
-  const motion = motionInput(),
-    controls = new Set(),
-    taps = new Set()
+  const motion = motionInput()
   let centre,
     axis,
     throttle = null,
+    stopAtIdle = false,
     activeSlider = false,
     slot
   function steer(e) {
@@ -160,24 +160,6 @@ export function flightControls(options, onLook) {
       },
     ),
   ]
-  for (const b of el('pedals').children) {
-    const name = b.dataset.hold
-    cancel.push(
-      capture(
-        b,
-        () => {
-          controls.add(name)
-          taps.add(name)
-          b.classList.add('held')
-        },
-        () => {},
-        () => {
-          controls.delete(name)
-          b.classList.remove('held')
-        },
-      ),
-    )
-  }
   const range = el('thrust'),
     lever = el('lever')
   function slide(e) {
@@ -219,27 +201,24 @@ export function flightControls(options, onLook) {
     camera,
     clear() {
       cancel.forEach((release) => release())
-      controls.clear()
-      taps.clear()
       throttle = null
+      stopAtIdle = false
       motion.reset()
       camera.clear()
     },
-    paint(p, lift) {
-      if (!activeSlider || controls.has('brake') || throttle === null) display(p.throttle)
-      const b = el('brake')
-      const label = p.grounded ? '刹车' : lift ? '悬停' : '收油'
-      if (b.textContent !== label) b.textContent = label
+    paint(p) {
+      if (!activeSlider || throttle === null) display(p.throttle)
     },
     read(p) {
-      const held = (k) => controls.has(k) || taps.has(k)
-      const brake = held('brake'),
-        yaw = Number(held('right')) - Number(held('left'))
       const stick = axis || (p.orientation?.trick ? { x: 0, y: 0 } : motion.axes(options.sensitivity))
-      const target = brake ? 0 : throttle
-      if (!activeSlider || brake) throttle = null
-      taps.clear()
-      return { ...stick, yaw, brake, target }
+      const target = throttle
+      if (!activeSlider) throttle = null
+      const lift = !!profile(p).lift
+      // At a standstill release the brake so a vertical takeoff is possible at idle.
+      if (target !== null || p.throttle > 0) stopAtIdle = target === 0
+      const brake = stopAtIdle && p.speed > 0 && (lift || p.grounded)
+      const pivot = lift && p.speed < 3
+      return { x: pivot ? 0 : stick.x, y: stick.y, yaw: pivot ? stick.x : 0, brake, target }
     },
   }
 }

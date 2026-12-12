@@ -40,7 +40,17 @@ async function bundle() {
     )
 }
 
-if (process.argv.includes('--serve') || preview) {
+if (process.argv.includes('--cards')) {
+  const result = await build({ entryPoints: ['tools/bake-fleet.js'], bundle: true, write: false })
+  await mkdir('.npm-cache', { recursive: true })
+  await writeFile(
+    '.npm-cache/cards.html',
+    '<!doctype html><meta charset="utf-8"><body style="background:#537893"><script>' +
+      result.outputFiles[0].text +
+      '</script>',
+  )
+  console.log('Open .npm-cache/cards.html in a desktop browser to preview and save the fleet art.')
+} else if (process.argv.includes('--serve') || preview) {
   let port = Number(process.env.PORT || (preview ? 4318 : 4317))
   const server = createServer(async (request, response) => {
     const path = request.url.split('?')[0].slice(1)

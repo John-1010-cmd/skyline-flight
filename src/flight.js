@@ -57,7 +57,7 @@ export function aircraft(ground = false) {
     stalled: false,
     orientation: null,
     surfaces: { aileron: 0, elevator: 0, rudder: 0, flaps: ground ? 0.29 : 0 },
-    ...(ground ? { z: runway.end - 80, y: runway.y + gearHeight, speed: 0, throttle: 0 } : {}),
+    ...(ground ? { z: runway.end - 62, y: runway.y + gearHeight, speed: 0, throttle: 0 } : {}),
   }
 }
 

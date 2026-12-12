@@ -4,8 +4,32 @@ import { Box3, Matrix4, Scene, Vector3 } from 'three'
 import { heightAt } from '../src/terrain.js'
 import { road, traffic } from '../src/crossing.js'
 import { scenery } from '../src/scenery.js'
+import { aircraft, runway } from '../src/flight.js'
+import { equip, types } from '../src/fleet.js'
 import { paveStreets, streetNetwork } from '../src/streets.js'
 import { halfWidth, porch, frontYard } from '../src/districts.js'
+
+test('机场建筑和塔台有碰撞，五种机型的起飞、滑跑和进场路线畅通', () => {
+  const scene = new Scene()
+  const world = scenery(scene)
+  const airport = scene.getObjectByName('Alpine Bay Airport')
+  assert.ok(airport.getObjectByName('Runway 36 / 18').receiveShadow)
+  for (const name of ['Terminal glazing', 'Hangar panels']) {
+    const surface = airport.getObjectByName(name)
+    assert.ok(surface.isInstancedMesh && surface.castShadow && surface.material.isMeshStandardMaterial)
+  }
+  const tower = { ...aircraft(), x: -85, y: runway.y + 25, z: 1358 }
+  assert.ok(world.hit(tower))
+  assert.ok(world.hit({ ...tower, x: -104, y: runway.y + 10, z: 1448 }))
+  assert.ok(!world.hit({ ...tower, y: runway.y + 65 }))
+  for (const kind of types) {
+    const p = equip(aircraft(true), kind)
+    assert.ok(p.grounded && p.speed === 0 && p.throttle === 0 && !world.hit(p))
+    for (let z = runway.start; z <= runway.end; z += 4) {
+      for (const x of [-20, 0, 20]) assert.equal(world.hit({ ...p, x, z }), false)
+    }
+  }
+})
 
 test('各段住宅路在两端闭合，弯道两侧均高于山坡，两岸都有跨环路梯道', () => {
   const { paths, loops, alleys } = streetNetwork()

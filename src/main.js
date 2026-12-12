@@ -1,6 +1,6 @@
 import { flightControls } from './controls.js'
 import { preferences, deviceSettings } from './preferences.js'
-import { landscapeGate, touchDevice } from './display.js'
+import { landscapeGate, touchDevice, fullscreen, fullscreenHint } from './display.js'
 import { autoQuality } from './performance.js'
 import { modelViewer } from './turntable.js'
 import { portraitLens } from './portrait-lens.js'
@@ -10,7 +10,7 @@ import { scenery } from './scenery.js'
 import { heightAt } from './terrain.js'
 import { hangar } from './vehicles.js'
 import { fleet, types, equip } from './fleet.js'
-import { fleetCards } from './showcase.js'
+import { fleetCards, shadowMap } from './showcase.js'
 import { skies } from './weather.js'
 import { angles, filmCamera, previewPose, scenes, showcasePose, shotLength, tourPose } from './cinema.js'
 import { aircraft, advance, approach, clamp, gates, mountainPass, recover, skim, timecode } from './flight.js'
@@ -34,13 +34,13 @@ try {
   el('loading').querySelector('span').textContent = '浏览器无法启动 WebGL 2，请开启硬件加速后重载。'
   throw error
 }
-const sky = environment(scene),
+const sky = environment(scene, renderer, touchDevice.matches),
   details = scenery(scene)
 // Reflect only the physical world. Navigation rings, the player and HUD are excluded.
 scene.traverse((object) => object.layers.enable(1))
 const airframes = new T.Group()
-const model = hangar(airframes)
-fleetCards(renderer, airframes, model, el('fleetList'), selectAircraft)
+const model = hangar(airframes, shadowMap)
+fleetCards(el('fleetList'), selectAircraft)
 scene.add(airframes)
 const rings = route(scene),
   vapor = trails(scene),
@@ -64,7 +64,7 @@ const settings = deviceSettings(options, touch, (value) => {
   resize()
 })
 let mode = 'course',
-  departure = 'air',
+  departure = 'ground',
   first = false
 let kind = options.kind,
   preset = options.preset,
@@ -196,6 +196,10 @@ el('filmSky').onclick = nextSky
 el('configHome').onclick = () => showPanel('mode')
 el('helpHome').onclick = () => showPanel('help')
 el('deviceHome').onclick = () => showPanel('device')
+el('fullHome').onclick = el('fullFlight').onclick = async () => {
+  clearInput()
+  if (!(await fullscreen()) && !panel) showPanel('fullscreen')
+}
 for (const id of ['help', 'helpHome']) {
   if (touchDevice.matches) el(id).querySelector('use').setAttribute('href', '#i-touch')
 }
@@ -340,7 +344,9 @@ function showPanel(type, reason = '') {
   const course = mode === 'course'
   const restart = button('重新开始', 'restart', 'reload')
   let html = ''
-  if (type === 'device') {
+  if (type === 'fullscreen') {
+    html = title('全屏显示') + '<p>' + fullscreenHint() + '</p>' + button('知道了', 'close', 'check', true)
+  } else if (type === 'device') {
     html = settings.html()
   } else if (type === 'help' && touchDevice.matches) {
     html = viewer.expanded()
@@ -350,11 +356,11 @@ function showPanel(type, reason = '') {
         '<div class="touch-guide">' +
         guide('俯仰和滚转', '左手摇杆') +
         guide('油门', '上下滑动右侧滑杆') +
-        guide('微调航向', '按住左右弯箭头') +
-        guide('特技', '点左上角动作') +
+        guide('悬停转向', '左右轻推摇杆') +
+        guide('空中特技', '持续横推或上推摇杆') +
         guide('环视', '单指拖动，松手回正') +
         guide('镜头缩放', '双指捏合，双击复位') +
-        '</div><p>固定翼在跑道加速，特技飞机到 94 km/h、战斗机到 123 km/h 后上推摇杆。空中按「收油」将油门降到零，接地后按住「刹车」。</p><p>背包、摩托和直升机上推摇杆起飞。按「悬停」减速，停稳后上下推杆升降，上推油门前进。体感驾驶可在「操控与画质」里开启。</p>'
+        '</div><p>固定翼上推油门加速，特技飞机到 94 km/h、战斗机到 123 km/h 后上推摇杆。接地后将油门拉到底刹车。</p><p>背包、摩托和直升机上推摇杆起飞。油门拉到底减速悬停，停稳后上下推杆升降，左右推杆转向。体感驾驶可在「操控与画质」里开启。</p>'
     html += button('知道了', 'close', 'check', true)
   } else if (type === 'help' && viewer.expanded()) {
     html =
@@ -399,8 +405,8 @@ function showPanel(type, reason = '') {
       choice('landing', '降落练习', mode === 'landing') +
       '</div>' +
       '<p id="description"></p><div id="spawnOptions"><h3>出发位置</h3><div class="choices">' +
-      choice('air', '空中出发', departure === 'air') +
       choice('ground', '跑道起飞', departure === 'ground') +
+      choice('air', '空中出发', departure === 'air') +
       choice('lake', '贴湖出发', departure === 'lake') +
       choice('mountain', '雪山出发', departure === 'mountain') +
       '</div></div>' +
@@ -486,7 +492,7 @@ function updateChoices() {
   const mobile = touchDevice.matches
   el('vehicleTip').textContent = fleet[choiceKind].lift
     ? mobile
-      ? '上推摇杆垂直起飞，点「悬停」减速，停稳后上下推杆升降。'
+      ? '上推摇杆垂直起飞，油门拉到底减速悬停，停稳后上下推杆升降。'
       : '支持垂直起降。空格减速悬停，低速时用 ↑ ↓ 升降。'
     : '跑道加速至 ' +
       (choiceKind === 'jet' ? 123 : 94) +
@@ -574,7 +580,7 @@ el('panelBody').addEventListener('click', (event) => {
     if (Object.hasOwn(departures, action)) choiceDeparture = action
     else {
       choiceMode = action
-      if (choiceMode !== 'free' && freeDepartures.includes(choiceDeparture)) choiceDeparture = 'air'
+      if (choiceMode !== 'free' && freeDepartures.includes(choiceDeparture)) choiceDeparture = 'ground'
     }
     updateChoices()
   }
@@ -893,7 +899,7 @@ function draw(now) {
   if (flight) {
     hud(p, camera, mode, first, phase)
     updateStuntHud()
-    if (touchDevice.matches) touch.paint(p, fleet[kind].lift)
+    if (touchDevice.matches) touch.paint(p)
     audio.update(p, phase === 'flying' && !panel)
   }
 

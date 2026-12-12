@@ -144,10 +144,12 @@
   display: none;
 }
 @media (any-pointer: coarse) {
+  html,
   body {
     overscroll-behavior: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
+    -webkit-text-size-adjust: 100%;
   }
   :root {
     --grip-l: max(14px, calc(var(--safe-l) + 6px));
@@ -211,8 +213,11 @@
   }
   #modelStage,
   #look,
+  #touch,
   #touch * {
     touch-action: none;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
   }
   #veil {
     padding: var(--grip-t) var(--grip-r) var(--grip-b) var(--grip-l);
@@ -247,7 +252,7 @@
     pointer-events: none;
   }
   #pad,
-  #rightControls {
+  #lever {
     position: absolute;
     bottom: var(--grip-b);
     pointer-events: auto;
@@ -305,54 +310,15 @@
   #stick.held span {
     background: linear-gradient(150deg, #ffd293, #ff7626);
   }
-  #rightControls {
-    right: var(--grip-r);
-    display: flex;
-    gap: clamp(8px, 1.5vw, 20px);
-    align-items: flex-end;
-    pointer-events: none;
-  }
-  #pedals {
-    display: grid;
-    grid-template-columns: repeat(2, clamp(44px, 11.7dvh, 56px));
-    gap: 7px;
-  }
-  #pedals button,
   #lever {
-    pointer-events: auto;
+    right: var(--grip-r);
     background: #082b43b8;
     box-shadow:
       inset 0 0 0 1px #e9f6ff81,
       0 3px 12px #041c2a20;
     display: grid;
     place-items: center;
-    font-size: 14px;
-    font-weight: 650;
-    color: #fbfeff;
     border-radius: 14px;
-  }
-  #pedals button {
-    height: clamp(44px, 11.7dvh, 56px);
-  }
-  #pedals .icon {
-    width: 23px;
-    height: 23px;
-    stroke-width: 2.1;
-  }
-  #rightYaw svg {
-    transform: scaleX(-1);
-  }
-  #pedals #brake {
-    grid-column: 1/-1;
-    letter-spacing: 0.12em;
-    background: #14334dde;
-  }
-  #pedals button.held,
-  #pedals #brake.held {
-    background: #f67626;
-  }
-  #lever {
-    position: relative;
     width: 54px;
     height: clamp(146px, 44dvh, 216px);
     grid-template-rows: 31px 1fr 29px;
@@ -371,6 +337,7 @@
     font-variant-numeric: tabular-nums;
   }
   #thrust {
+    font-size: 16px;
     margin: 0;
     position: absolute;
     inset: 16px 0;
@@ -437,12 +404,7 @@
     margin-top: 6px;
   }
   #game #stunts {
-    margin-top: 6px;
-    position: static;
-  }
-  #maneuvers button {
-    min-height: 42px;
-    padding: 7px;
+    display: none;
   }
   #game #compass {
     left: 50%;
@@ -537,14 +499,6 @@
   }
   #mission .stats {
     line-height: 13px;
-  }
-  #game #maneuvers {
-    width: 174px;
-    border-radius: 12px;
-  }
-  #game #maneuvers button {
-    font-size: 13px;
-    min-height: 40px;
   }
   #game[data-state] #instruments {
     top: calc(var(--grip-t) + 49px);
@@ -737,16 +691,12 @@
     width: 38px;
     height: 38px;
   }
-  #game #mission,
-  #game #maneuvers {
+  #game #mission {
     width: 152px;
   }
   #game #mission {
     padding: 6px 8px;
     gap: 4px;
-  }
-  #game #maneuvers button {
-    font-size: 12px;
   }
   #game[data-state] #instruments {
     top: calc(var(--grip-t) + 43px);
@@ -779,16 +729,6 @@
   #pad {
     width: 125px;
     height: 115px;
-  }
-  #rightControls {
-    gap: 7px;
-  }
-  #pedals {
-    grid-template-columns: repeat(2, 42px);
-    gap: 5px;
-  }
-  #pedals button {
-    height: 42px;
   }
   #lever {
     height: clamp(115px, 44dvh, 144px);
@@ -826,6 +766,13 @@
     gap: 4px;
   }
   #showcase nav #configHome .icon {
+    display: none;
+  }
+  #showcase nav #fullHome {
+    width: 40px;
+    padding: 0;
+  }
+  #fullHome span {
     display: none;
   }
   #showcase .fleet-item {
@@ -907,7 +854,7 @@
   }
   #game[data-state] #instruments {
     top: var(--grip-t);
-    right: calc(var(--grip-r) + 175px);
+    right: calc(var(--grip-r) + 218px);
   }
   #instruments .dials {
     padding: 4px 0;
@@ -917,9 +864,6 @@
   }
   #game #compass {
     display: none;
-  }
-  #game #maneuvers button {
-    min-height: 36px;
   }
   #game #trick {
     top: calc(var(--grip-t) + 45px);
@@ -948,5 +892,32 @@
   #panel .device-grid,
   .touch-guide {
     grid-template-columns: 1fr;
+  }
+}
+@media (any-pointer: coarse) and (max-width: 660px) {
+  #game #compass {
+    width: 80px;
+    left: calc(50% - 29px);
+  }
+  #game #compass #tape {
+    display: none;
+  }
+  #game #compass #heading {
+    top: 18px;
+  }
+}
+@media (any-pointer: coarse) and (max-width: 620px) and (max-height: 295px) {
+  #game[data-state] #instruments {
+    top: calc(var(--grip-t) + 43px);
+    right: var(--grip-r);
+  }
+}
+@media (any-pointer: coarse) and (max-width: 535px) {
+  #homeBrand .brand b,
+  #game #compass {
+    display: none;
+  }
+  #game #tools {
+    gap: 2px;
   }
 }

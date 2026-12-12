@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three'
 import { heightAt, smooth } from './terrain.js'
-import { angle, clamp, damp } from './flight.js'
+import { angle, clamp, damp, runway } from './flight.js'
 import { attitude } from './aerobatics.js'
 import { profile } from './fleet.js'
 
@@ -56,10 +56,16 @@ export function flightCamera(camera) {
       const inverted = Math.max(0, -Math.cos(p.bank))
       const margin = helicopter ? 0.067 + 0.17 * inverted : profile(p).lift ? 0.108 : 0
       const offset = baseElevation - 0.113 - 0.168 * lowPass - margin * (1 - lowPass)
+      // Leave room above the tower at the threshold. Ease to the usual framing on climb.
+      const runwayView =
+        (1 - smooth(5, 28, p.y - runway.y)) *
+        (1 - smooth(35, 110, Math.abs(p.x))) *
+        (1 - smooth(500, 610, Math.abs(p.z - (runway.start + runway.end) / 2)))
       const aim =
         offset +
         (-0.014 - offset) * verticalSpan ** 2 -
-        (p.kind === 'jet' ? (0.083 + 0.092 * thrust) * (1 - 0.55 * lowPass) : 0)
+        (p.kind === 'jet' ? (0.083 + 0.092 * thrust) * (1 - 0.55 * lowPass) : 0) +
+        runwayView * (helicopter ? 0.055 : profile(p).lift ? 0.073 : p.kind === 'jet' ? 0.065 : 0)
       lookPitch = Math.atan2(p.y - pos.y, radius) + aim / (look?.zoom ?? 1)
     }
     if (look && camera.zoom !== look.zoom) {

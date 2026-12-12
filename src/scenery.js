@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { heightAt, randomStream, noise } from './terrain.js'
-import { runway } from './flight.js'
+import { airfield } from './airfield.js'
 import { profile } from './fleet.js'
 import { attitude } from './aerobatics.js'
 import { approaches, road, traffic } from './crossing.js'
@@ -16,8 +16,7 @@ const color = new T.Color()
 const white = 0xfff9e6,
   orange = 0xe45128,
   stone = 0xa69d82,
-  steel = 0x37495b,
-  slate = 0x405773
+  steel = 0x37495b
 
 // Group static props by primitive so the draw count stays small, even in the villages.
 // Index scenery once in horizontal cells. Broad-phase bounds are intentionally
@@ -346,46 +345,6 @@ function bridge({ box, cyl, line }) {
   }
 }
 
-function airfield({ box, cyl, line }) {
-  const { y, start, end, width } = runway,
-    middle = (start + end) / 2,
-    strip = end - start
-  box(0, y + 0.01, middle, width, 0.16, strip, 0x4c5967)
-  box(-82, y + 0.02, 1130, 117, 0.16, 405, 0x8c9795)
-  box(-41, y + 0.042, 962, 35, 0.15, 36, 0x616d74)
-  box(-41, y + 0.042, 1314, 35, 0.15, 36, 0x616d74)
-  for (let z = start + 32; z < end - 10; z += 34) box(0, y + 0.119, z, 1.1, 0.05, 17, white)
-  for (let s of [-1, 1]) {
-    box(s * 30, y + 0.12, middle, 0.75, 0.05, strip - 9, white)
-    for (let z = start + 2; z < end; z += 32) {
-      cyl(s * 34, y + 0.4, z, 0.4, 0.43, 0.8, 0xffce42, 6)
-      box(s * 34, y + 0.9, z, 0.8, 0.32, 0.8, white)
-    }
-    for (const z of [start + 22, end - 22])
-      for (let i = 0; i < 7; i++) box(s * (4 + i * 3.4), y + 0.12, z, 2, 0.05, 25, white)
-    for (const z of [start + 130, end - 130]) box(s * 15, y + 0.12, z, 6, 0.05, 39, white)
-  }
-  for (const z of [1010, 1100, 1190]) {
-    box(-132, y + 8, z, 51, 16, 59, 0xbecaca)
-    box(-132, y + 16, z, 55, 2, 62, slate)
-    box(-106, y + 6, z, 1, 12, 48, steel)
-    for (let j = -2; j <= 2; j++) box(-105.5, y + 6, z + j * 9, 0.45, 12, 0.45, white)
-  }
-  cyl(-110, y + 18, 1275, 4.4, 7, 36, white, 9)
-  cyl(-110, y + 37, 1275, 10, 6, 5, slate, 9)
-  cyl(-110, y + 42, 1275, 11, 9, 5.3, 0x316482, 9)
-  cyl(-110, y + 45, 1275, 11.5, 11.4, 1.4, white, 9)
-  line([-110, y + 45, 1275], [-110, y + 59, 1275], 0.3, orange)
-  cyl(56, y + 6, 1490, 0.24, 0.24, 12, white)
-  for (let i = 0; i < 5; i++)
-    line(
-      [56 + i * 1.33, y + 12 - i * 0.41, 1490],
-      [57.33 + i * 1.33, y + 11.59 - i * 0.41, 1490],
-      1 - i * 0.127,
-      i % 2 ? white : orange,
-    )
-}
-
 function turbines(scene, { cyl }, collisions) {
   const rotors = []
   const mat = new T.MeshLambertMaterial({ color: 0xfffff5 })
@@ -433,13 +392,24 @@ export function scenery(scene) {
   approaches(props)
   const cars = traffic(scene)
   let elapsed = 0
-  airfield(props)
+  const airport = new T.Group()
+  airport.name = 'Alpine Bay Airport'
+  scene.add(airport)
+  const structures = batch(airport, collisions)
+  const updateAirport = airfield(airport, structures)
+  structures.finish()
+  airport.traverse((node) => {
+    if (!node.isMesh || node.material.isMeshBasicMaterial) return
+    node.castShadow = !node.userData.pavement
+    node.receiveShadow = true
+  })
   const rotors = turbines(scene, props, collisions)
   props.finish()
   return {
     hit: collisions.hit,
     update(dt, view, quality) {
       elapsed += dt
+      updateAirport(elapsed)
       updateTrees(dt, view, quality?.trees)
       cars(elapsed)
       walkers(elapsed, view)

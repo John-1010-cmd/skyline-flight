@@ -1,4 +1,4 @@
-import { touchDevice, canFullscreen, fullscreen } from './display.js'
+import { touchDevice, canFullscreen, fullscreen, fullscreenHint, isFullscreen } from './display.js'
 import { attachInstallButtons } from './install.js'
 import { levels } from './performance.js'
 import { fleet } from './fleet.js'
@@ -57,7 +57,7 @@ export function deviceSettings(options, controls, changeQuality) {
           choice('sensitivity', '操控灵敏度', { fine: '精细', normal: '标准', fast: '灵敏' })
         : '') +
       '</div><div><h3>显示与设备</h3><div class="options">' +
-      (canFullscreen() ? '<button class="secondary" id="fullscreen"></button>' : '') +
+      (canFullscreen() || touchDevice.matches ? '<button class="secondary" id="fullscreen"></button>' : '') +
       (touchDevice.matches ? '<button class="secondary" id="tiltMode"></button>' : '') +
       '</div><p id="tiltInfo" role="status" hidden></p>' +
       '<h3>离线飞行</h3><p id="offlineInfo"></p><div class="options"><button id="installGame" class="secondary" hidden>安装到桌面</button><button class="secondary" id="applyUpdate" hidden>更新并重启</button></div>' +
@@ -90,10 +90,10 @@ export function deviceSettings(options, controls, changeQuality) {
       info.textContent = text
     }
     if (full) {
-      const sync = () => (full.textContent = document.fullscreenElement ? '退出全屏' : '进入全屏')
+      const sync = () => (full.textContent = isFullscreen() ? '退出全屏' : '进入全屏')
       sync()
       full.onclick = async () => {
-        if (!(await fullscreen())) note('当前浏览器没有允许全屏，仍可横屏驾驶。')
+        if (!(await fullscreen())) note(fullscreenHint())
         sync()
       }
     }

@@ -114,6 +114,7 @@ test('FX-09 的双垂尾、翼面和起落架随飞行状态变化，切换模�
   assert.equal(fleet.jet.code, 'FX-09')
   const p = previewPose('jet')
   const model = select(p, 1, 0, false, 0)
+  model.plane.traverse((node) => assert.ok(node.layers.isEnabled(2)))
   const part = (name) => model.plane.getObjectByName('FX-09 ' + name)
   assert.ok(part('canopy'))
   assert.ok(!part('gear').visible)

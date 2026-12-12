@@ -58,12 +58,11 @@ test('双手控制互相独立，取消指针或转屏会释放捕获，不遗�
     if (old) globalThis.document = old
     else delete globalThis.document
   })
-  const make = (hold) => {
+  const make = () => {
     const held = new Set()
     return {
       style: { setProperty() {} },
       firstElementChild: { style: {} },
-      dataset: { hold },
       classList: { add() {}, remove() {} },
       getBoundingClientRect: () => ({ width: 100, height: 100, left: 0, top: 0, right: 100, bottom: 100 }),
       setPointerCapture: (id) => held.add(id),
@@ -72,12 +71,8 @@ test('双手控制互相独立，取消指针或转屏会释放捕获，不遗�
     }
   }
   const nodes = Object.fromEntries(
-    ['stick', 'pad', 'thrust', 'lever', 'look', 'leverValue', 'pedals'].map((id) => [id, make()]),
+    ['stick', 'pad', 'thrust', 'lever', 'look', 'leverValue'].map((id) => [id, make()]),
   )
-  const left = make('left'),
-    right = make('right'),
-    brake = make('brake')
-  nodes.pedals.children = [left, right, brake]
   nodes.lever.querySelector = () => nodes.lever
   globalThis.document = { getElementById: (id) => nodes[id] }
   const controls = flightControls({ stick: 'floating' }, () => {})
@@ -87,19 +82,42 @@ test('双手控制互相独立，取消指针或转屏会释放捕获，不遗�
   nodes.pad.onpointerdown(point(2, 51, 54))
   nodes.pad.onpointerup(point(2))
   nodes.thrust.onpointerdown(point(3, 60, 27))
-  left.onpointerdown(point(4))
-  assert.deepEqual(controls.read({}), { x: 1, y: 0, brake: false, yaw: -1, target: 0.73 })
+  const p = equip(aircraft(true), 'heli')
+  assert.deepEqual(controls.read(p), { x: 0, y: 0, brake: false, yaw: 1, target: 0.73 })
+  assert.deepEqual(controls.read(aircraft()), { x: 1, y: 0, brake: false, yaw: 0, target: 0.73 })
   nodes.pad.onpointercancel(point(1))
   assert.equal(controls.read({}).x, 0)
-  assert.equal(controls.read({}).yaw, -1)
+  assert.equal(controls.read(p).yaw, 0)
   controls.clear()
-  assert.equal(left.hasPointerCapture(4), false)
+  assert.equal(nodes.pad.hasPointerCapture(1), false)
   assert.equal(nodes.thrust.hasPointerCapture(3), false)
   assert.deepEqual(controls.read({}), { x: 0, y: 0, brake: false, yaw: 0, target: null })
-  brake.onpointerdown(point(5))
-  brake.onpointerup(point(5))
-  assert.equal(controls.read({}).target, 0)
-  assert.equal(controls.read({}).brake, false)
+  nodes.thrust.onpointerdown(point(5, 60, 105))
+  nodes.thrust.onpointerup(point(5))
+  const rolling = { ...aircraft(true), speed: 12 }
+  assert.equal(controls.read(rolling).target, 0)
+  assert.equal(controls.read(rolling).brake, true)
+  assert.equal(controls.read(p).brake, false)
+  assert.equal(controls.read({ ...p, grounded: false, speed: 8 }).brake, true)
+  assert.equal(controls.read({ ...p, throttle: 0.1 }).brake, false)
+})
+
+test('五张机型卡片和四张投影图独立打包，不依赖移动端 GPU 回读', () => {
+  const art = JSON.parse(readFileSync('src/fleet-art.json', 'utf8'))
+  const seen = new Set()
+  for (const kind of ['sport', 'pack', 'bike', 'heli', 'jet']) {
+    for (const key of kind === 'sport' ? ['card'] : ['card', 'shadow']) {
+      const uri = art[kind][key]
+      const data = Buffer.from(uri.split(',')[1], 'base64')
+      assert.match(uri, /^data:image\/png;base64,/)
+      assert.deepEqual(
+        [data.readUInt32BE(16), data.readUInt32BE(20)],
+        key === 'card' ? [288, 144] : [192, 192],
+      )
+      assert.ok(!seen.has(uri), kind + ' ' + key)
+      seen.add(uri)
+    }
+  }
 })
 
 test('镜头旋转和双指变焦不会改变飞机姿态，恢复默认后取景一致', () => {
@@ -152,4 +170,35 @@ test('离线应用的入口和图标使用项目相对路径，启动方向为�
     const image = readFileSync('public/' + icon.src)
     assert.equal(image.readUInt32BE(16) + 'x' + image.readUInt32BE(20), icon.sizes)
   }
+})
+
+test('长按摇杆、双触点和 WebKit 手势阻止网页缩放，单指按钮和菜单滚动仍可用', async (t) => {
+  const previous = globalThis.matchMedia
+  globalThis.matchMedia = () => ({ matches: false })
+  t.after(() => {
+    if (previous) globalThis.matchMedia = previous
+    else delete globalThis.matchMedia
+  })
+  const { guardGestures } = await import('../src/display.js')
+  const listeners = new Map()
+  guardGestures({ addEventListener: (event, listener) => listeners.set(event, listener) })
+  function prevented(event, name, count) {
+    let cancelled = false
+    listeners.get(event)({
+      cancelable: true,
+      target: { closest: (list) => list.includes(name) },
+      touches: { length: count },
+      preventDefault: () => {
+        cancelled = true
+      },
+    })
+    return cancelled
+  }
+  for (const event of ['touchstart', 'touchmove']) {
+    for (const id of ['#pad', '#lever', '#look']) assert.ok(prevented(event, id, 1))
+    assert.ok(prevented(event, '#modelStage', 2))
+    for (const id of ['#launch', '#panel', '#fullFlight']) assert.equal(prevented(event, id, 1), false)
+  }
+  assert.ok(prevented('contextmenu', '#pad', 1))
+  assert.ok(prevented('gesturestart', '#modelStage', 2))
 })

@@ -51,7 +51,7 @@ export function makeVehicle(parent, kind) {
     },
   }
 }
-export function hangar(scene) {
+export function hangar(scene, loadShadow) {
   const models = new Map()
   let current
   return (p, dt, t, first, floor) => {
@@ -60,6 +60,9 @@ export function hangar(scene) {
       if (!models.has(p.kind)) {
         const root = mount(scene, new T.Group())
         const model = p.kind === 'sport' ? makeAirplane(root) : makeVehicle(root, p.kind)
+        if (model.shadow && loadShadow) model.shadow.material.map = loadShadow(p.kind)
+        // Lazy models are created after portraitLens has assigned the foreground layer.
+        root.traverse((node) => node.layers.enable(2))
         models.set(p.kind, { kind: p.kind, root, model })
       }
       current = models.get(p.kind)

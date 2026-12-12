@@ -320,14 +320,6 @@ button:disabled {
     white-space: nowrap;
   }
 }
-@media (any-pointer: coarse) {
-  #maneuvers kbd {
-    display: none;
-  }
-  #maneuvers button {
-    padding: 11px 9px;
-  }
-}
 #progress,
 #powerBar {
   display: flex;

@@ -216,7 +216,36 @@ function landscape(scene, detail, uniforms) {
   }
 }
 
-export function environment(scene) {
+// The airport is the only detailed shadow caster. Keep the map fixed to the
+// apron and reuse it between frames, including the lake reflection pass.
+function airportSun(sun, renderer, mobile) {
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.PCFSoftShadowMap
+  sun.castShadow = true
+  const shadow = sun.shadow
+  shadow.autoUpdate = false
+  const size = mobile ? 512 : 1024
+  shadow.mapSize.set(size, size * 2)
+  Object.assign(shadow.camera, { left: -137, right: 137, top: 327, bottom: -327, near: 20, far: 1000 })
+  shadow.camera.up.set(0, 0, -1)
+  shadow.camera.updateProjectionMatrix()
+  shadow.bias = -0.00016
+  shadow.normalBias = 0.11
+  sun.target.position.set(-66, 19, 1220)
+  sun.target.updateMatrixWorld()
+  const previous = new T.Vector3()
+  return () => {
+    // weather() supplies a direction, not a world position.
+    sun.position.normalize()
+    if (previous.distanceToSquared(sun.position) > 0.00004) {
+      previous.copy(sun.position)
+      shadow.needsUpdate = true
+    }
+    sun.position.multiplyScalar(510).add(sun.target.position)
+  }
+}
+
+export function environment(scene, renderer, mobile) {
   scene.background = new T.Color(0xb4ddf4)
   scene.fog = new T.FogExp2(0xaed4ef, 0.00019)
   const hemi = new T.HemisphereLight(0xfffbf2, 0x90b6d3, 1.85)
@@ -226,12 +255,14 @@ export function environment(scene) {
   scene.add(sun)
   const detail = noiseMap()
   const light = weather(scene, sun, hemi)
+  const updateShadows = airportSun(sun, renderer, mobile)
   const sky = makeSky(scene, detail, light.uniforms)
   landscape(scene, detail, light.uniforms)
   const clouds = cloudscape(scene, detail, light.uniforms)
   const water = lake(scene, detail, light.uniforms)
   return (renderer, camera, seconds, p, flying, preset = 'day', quality) => {
     light.update(preset, seconds)
+    updateShadows()
     sky(camera, seconds)
     clouds(seconds, quality?.cloudSteps)
     water(renderer, camera, seconds, p, flying, quality)

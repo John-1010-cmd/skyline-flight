@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
   <meta name="theme-color" content="#092940">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -42,7 +42,7 @@
   <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
   <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.4"/><path d="m10 2-1 2.7-2 .9-2.6-.9-2 3.6 2.1 2v3.4l-2.1 2 2 3.6 2.6-.9 2 .9 1 2.7h4l1-2.7 2-.9 2.6.9 2-3.6-2.1-2v-3.4l2.1-2-2-3.6-2.6.9-2-.9-1-2.7Z"/></symbol>
-  <symbol id="i-yaw" viewBox="0 0 24 24"><path d="M9 4 3 10l6 6M3 10h11a6 6 0 0 1 6 6v4"/></symbol>
+  <symbol id="i-contract" viewBox="0 0 24 24"><path d="M9 4v5H4m16 0h-5V4M4 15h5v5m6 0v-5h5"/></symbol>
   <symbol id="i-touch" viewBox="0 0 24 24"><path d="M5 9a6 6 0 1 1 12 0M9 13V7a2 2 0 0 1 4 0v3l6 2q2 .6 1.6 3l-1.4 6H9l-5.5-6a2 2 0 0 1 2.7-2.8L9 14Z"/></symbol>
 </svg>
 <section id="rotateNotice" hidden aria-labelledby="rotateTitle">
@@ -85,6 +85,7 @@
   <nav id="tools" aria-label="飞行工具">
     <button class="tool" id="sound" aria-label="关闭声音" data-hint="关闭声音 M"><svg class="icon"><use href="#i-volume"/></svg></button>
     <button class="tool" id="camera" aria-label="切换视角" data-hint="切换视角 C"><svg class="icon"><use href="#i-camera"/></svg></button>
+    <button class="tool" id="fullFlight" aria-label="进入全屏" hidden><svg class="icon"><use href="#i-expand"/></svg></button>
     <button class="tool" id="help" aria-label="操作说明" data-hint="操作说明 H"><svg class="icon"><use href="#i-keys"/></svg></button>
     <button class="tool" id="pause" aria-label="暂停菜单" data-hint="暂停菜单 Esc"><svg class="icon"><use href="#i-pause"/></svg></button>
   </nav>
@@ -110,18 +111,11 @@
   </section>
   <section id="touch" aria-label="触摸控制">
     <div id="pad" aria-label="俯仰与滚转"><div id="stick"><span></span></div></div>
-    <div id="rightControls">
-      <div id="pedals">
-        <button id="brake" data-hold="brake">刹车</button>
-        <button id="leftYaw" data-hold="left" aria-label="向左偏航"><svg class="icon"><use href="#i-yaw"/></svg></button>
-        <button id="rightYaw" data-hold="right" aria-label="向右偏航"><svg class="icon"><use href="#i-yaw"/></svg></button>
-      </div>
-      <label id="lever"><output id="leverValue" for="thrust">65%</output>
-        <span class="lever-slot"><i></i></span>
-        <input id="thrust" type="range" min="0" max="100" step="1" value="65" aria-label="油门" aria-orientation="vertical">
-        <span>油门</span>
-      </label>
-    </div>
+    <label id="lever"><output id="leverValue" for="thrust">65%</output>
+      <span class="lever-slot"><i></i></span>
+      <input id="thrust" type="range" min="0" max="100" step="1" value="65" aria-label="油门" aria-orientation="vertical">
+      <span>油门</span>
+    </label>
   </section>
   <div id="toast" role="status" hidden></div>
   <section id="showcase" aria-label="云际飞行作品首页">
@@ -149,6 +143,7 @@
         <button id="weatherHome" aria-label="天气与时段" aria-expanded="false"><svg class="icon"><use href="#i-sun"/></svg><span>晴空</span><svg class="icon tiny"><use href="#i-down"/></svg></button>
         <button id="modelExit" title="返回选机 Esc"><svg class="icon"><use href="#i-close"/></svg>返回选机</button>
         <button id="configHome"><svg class="icon"><use href="#i-tune"/></svg>飞行设置</button>
+        <button id="fullHome" aria-label="进入全屏" hidden><svg class="icon"><use href="#i-expand"/></svg><span>全屏</span></button>
         <button id="deviceHome" aria-label="操控与画质" title="操控与画质"><svg class="icon"><use href="#i-gear"/></svg><i hidden></i></button>
         <button id="helpHome" aria-label="查看操作说明" title="操作说明 H"><svg class="icon"><use href="#i-keys"/></svg></button>
       </nav>
